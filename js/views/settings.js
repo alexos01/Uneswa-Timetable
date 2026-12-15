@@ -4,6 +4,7 @@ import { signOutStudent } from './student-session.js';
 import { signOut } from './staff.js';
 import { showConsent } from './consent.js';
 import { roleLabel } from '../lib/workspaces.js';
+import { setPref } from './prefs.js';
 import { BRANDS, BRAND_KEY, THEMES, THEME_KEY, cleanBrand, cleanTheme } from '../lib/theme.js';
 import { rotationOf } from '../lib/extras.js';
 import { isoOf, mondayOf } from '../lib/weekview.js';
@@ -100,13 +101,11 @@ export function renderSettings(student, { exportPdf, exportCalendar } = {}){
   q('#moodleSlot')?.replaceWith(renderMoodleCard(student));
   q('#themeSel').onchange = e=>{
     const v = cleanTheme(e.target.value);
-    try{ v === 'auto' ? localStorage.removeItem(THEME_KEY) : localStorage.setItem(THEME_KEY, v); }catch{}
-    window.__applyTheme?.();
+    setPref('theme', v);
   };
   q('#brandSel').onchange = e=>{
     const v = cleanBrand(e.target.value);
-    try{ v === 'auto' ? localStorage.removeItem(BRAND_KEY) : localStorage.setItem(BRAND_KEY, v); }catch{}
-    window.__applyTheme?.();
+    setPref('brand', v);
   };
   q('#rotOn')?.addEventListener('change', e=>{
     const next = e.target.checked ? { ...rot, on:true, anchor:rot.anchor || isoOf(mondayOf(new Date())), anchorLetter:rot.anchor ? rot.anchorLetter : 'A' } : { ...rot, on:false };

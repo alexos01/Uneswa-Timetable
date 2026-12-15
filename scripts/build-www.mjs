@@ -3,7 +3,7 @@
 // serves the repo root as-is.
 import { cp, mkdir, rm, stat } from 'node:fs/promises';
 
-const entries = ['index.html', 'terms.html', 'privacy.html', 'cookies.html', 'consent-fonts.js', 'theme-boot.js', 'manifest.webmanifest', 'css', 'js', 'vendor', 'icons', 'screenshots', 'img'];
+const entries = ['index.html', '404.html', 'terms.html', 'privacy.html', 'cookies.html', 'consent-fonts.js', 'theme-boot.js', 'manifest.webmanifest', 'css', 'js', 'vendor', 'icons', 'screenshots', 'img'];
 const copied = [];
 await rm('www', { recursive: true, force: true });
 await mkdir('www');

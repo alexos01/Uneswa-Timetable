@@ -1,6 +1,9 @@
 /* Applies the saved light/dark and colour choices before the page paints, so there is no flash.
    Plain script with no imports, so the static pages (terms, privacy, cookies) can use it too. */
 (function(){
+  /* Remember how we were opened before anything rewrites the address: an emailed link brings its sign-in
+     (or its error) after the # or ?. The app reads this once, after it starts. */
+  window.__landing = { hash: location.hash || '', search: location.search || '' };
   var KEY = 'uneswa_theme', BRAND = 'uneswa_brand';
   function read(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
   function pref(){ var v = read(KEY); return v === 'light' || v === 'dark' ? v : 'auto'; }

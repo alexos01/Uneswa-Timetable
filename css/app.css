@@ -485,3 +485,13 @@ table.weekgrid.dayview{min-width:0;}
 [data-brand=uneswa][data-theme=dark] .btn.secondary{border-color:#36506F;}
 [data-brand=uneswa][data-theme=dark] a{color:#F2B4BC;}
 [data-brand=uneswa] .brand .mark{content:url(../img/uneswa/crest.png);background:#fff;border-radius:50%;padding:3px;width:44px;height:44px;margin:-4px 0;}
+
+/* Staff settings sheet */
+.staffbtns{display:inline-flex;gap:8px;flex-wrap:wrap;}
+dialog.sheet{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:0;width:min(480px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35);}
+dialog.sheet::backdrop{background:rgba(5,12,20,.55);}
+.sheethead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);}
+.sheethead h2{margin:0;font-size:18px;}
+.sheetsec{padding:14px 18px;border-bottom:1px solid var(--line);}
+.sheetsec:last-child{border-bottom:none;}
+.sheetsec h3{margin:0 0 8px;font-size:14px;}

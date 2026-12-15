@@ -214,10 +214,10 @@
   function slow(){ return seed.latencyMs ? new Promise(r=>setTimeout(r, seed.latencyMs)) : Promise.resolve(); }
 
   function setSession(user){
-    session = user ? { access_token:'fake', user:{ id:user.id, email:user.email } } : null;
+    session = user ? { access_token:'fake', user:{ id:user.id, email:user.email, user_metadata:user.user_metadata || {} } } : null;
     authListeners.forEach(cb=>setTimeout(()=>cb(session?'SIGNED_IN':'SIGNED_OUT', session),0));
   }
-  if(seed.signedInAs){ const u = users.find(x=>x.email===seed.signedInAs); if(u) session = { access_token:'fake', user:{ id:u.id, email:u.email } }; }
+  if(seed.signedInAs){ const u = users.find(x=>x.email===seed.signedInAs); if(u) session = { access_token:'fake', user:{ id:u.id, email:u.email, user_metadata:u.user_metadata || {} } }; }
 
   // Storage: files kept in memory under "bucket/path"; seed.storage holds text files.
   // Public URLs point at /__storage__/ on the app's own origin and fetch() is answered here.
@@ -311,6 +311,7 @@
       },
       async resend({ email }){ window.__FAKE_LOG__.push({ resend:email }); return { data:{}, error:null }; },
       async resetPasswordForEmail(email){ window.__FAKE_LOG__.push({ reset:email }); return { data:{}, error:null }; },
+      async updateUser({ data, password }){ window.__FAKE_LOG__.push({ updateUser:{ data, password } }); if(session && data) session.user.user_metadata = { ...(session.user.user_metadata || {}), ...data }; return { data:{ user:session?.user }, error:null }; },
       async signOut(){ setSession(null); return { error:null }; },
       onAuthStateChange(cb){ authListeners.push(cb); return { data:{ subscription:{ unsubscribe(){} } } }; },
     },

@@ -1,3 +1,5 @@
+import { appBase } from '../lib/site.js';
+import { settingsButtonHtml } from './staff-settings.js';
 import { sb, loadStaff, isAdmin, isLecturer, isClassRep, ensureCampus, campusName } from '../db.js';
 import { render, setTab } from '../render.js';
 import { state } from '../state.js';
@@ -99,7 +101,7 @@ function renderSignIn(title){
       const { email, password } = creds();
       if(!email || password.length < 8){ toast('Enter your email and a password of at least 8 characters'); return; }
       if(!document.getElementById('staffTerms').checked){ toast('Please agree to the Terms and the Privacy Policy first'); return; }
-      const { data, error } = await sb.auth.signUp({ email, password });
+      const { data, error } = await sb.auth.signUp({ email, password, options:{ emailRedirectTo:appBase(location) } });
       if(error){ toast(error.message); return; }
       recordAcceptance();
       if(!data.session){ wrap.replaceChildren(renderVerifyEmail(email, ()=>render())); return; }
@@ -119,7 +121,7 @@ export function renderVerifyEmail(email, back){
     <div class="row"><button class="btn" id="resendBtn">Send it again</button><button class="btn secondary" id="verifyBack">Back to sign in</button></div>`;
   card.querySelector('#resendBtn').onclick = async e=>{
     e.target.disabled = true;
-    const { error } = await sb.auth.resend({ type:'signup', email });
+    const { error } = await sb.auth.resend({ type:'signup', email, options:{ emailRedirectTo:appBase(location) } });
     toast(error ? error.message : 'Sent. It can take a minute to arrive.');
     setTimeout(()=>{ e.target.disabled = false; }, 30000); // not too often
   };
@@ -149,5 +151,5 @@ export function staffHeader(extraHtml=''){
   const where = s.legacy ? '' : (s.role==='super_admin' ? 'all campuses' : campusName(s.campus_id));
   return `<div class="staffbar"><span class="muted">Signed in as <b>${esc(s.display_name || s.email || state.session.user.email)}</b>
       · ${esc(roleLabel)}${where ? ` · ${esc(where)}` : ''}</span>${extraHtml}
-    <button class="btn secondary small" id="signOutBtn">Sign out</button></div>`;
+    <span class="staffbtns">${settingsButtonHtml()}<button class="btn secondary small" id="signOutBtn">Sign out</button></span></div>`;
 }

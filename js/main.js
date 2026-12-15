@@ -15,6 +15,10 @@ import { showConsent } from './views/consent.js';
 import { loadRequestCount } from './views/admin-requests.js';
 import { homeTabFor } from './lib/workspaces.js';
 import { openCalendarFile } from './views/moodle.js';
+import { parseAuthReturn } from './lib/site.js';
+import { applyPrefs } from './views/prefs.js';
+import { afterSignIn } from './views/staff.js';
+import './views/staff-settings.js';
 
 function readLocal(key){ try{ return localStorage.getItem(key); }catch{ return null; } }
 
@@ -45,12 +49,14 @@ async function connect(studentId, { behind = false } = {}){
   if(student && state.caps.campuses && student.campus_id) state.campusId = student.campus_id;
   await loadAll();
   if(student){
+    applyPrefs(student.extras?.prefs); // the look chosen on another device
     state.currentStudentId = studentId; state.currentStudent = student;
     const wasReset = checkSemesterReset(student);
     if(wasReset){ await saveStudent(student); state.resetNotice = true; }
   }
   const { data: sess } = await sb.auth.getSession();
   if(sess && sess.session){
+    applyPrefs(sess.session.user?.user_metadata?.prefs);
     await loadStaff(sess.session);
     if(state.staff && ['campus_admin', 'super_admin'].includes(state.staff.role)) await loadRequestCount();
     // One login: someone who only has a staff role opens straight on their own workspace.
@@ -92,6 +98,19 @@ function redrawWhenIdle(){
 }
 
 const savedOn = at=>new Date(at).toLocaleString('en-GB', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+
+/** Came back from an emailed link (confirm address, reset password): say what happened, clean the address,
+    and take a freshly signed-in person with no role yet straight on to "what are you?". */
+function handleReturn(){
+  const l = window.__landing; window.__landing = null;
+  if(!l) return;
+  const r = parseAuthReturn(l.hash, l.search);
+  if(!r.kind) return;
+  try{ history.replaceState(null, '', location.pathname); }catch{}
+  toast(r.message);
+  if(r.kind === 'verified' && state.session && state.caps.v6 && !state.staff && !state.currentStudent) state.tab = 'onboarding';
+  render();
+}
 
 /* Init */
 (async function init(){
@@ -135,6 +154,7 @@ const savedOn = at=>new Date(at).toLocaleString('en-GB', { day:'numeric', month:
     try{
       await connect(lastId, { behind:true });
       state.syncing = false;
+      handleReturn();
       if(shownData() !== before) redrawWhenIdle(); else renderStatus();
       document.dispatchEvent(new CustomEvent('timetable:changed'));
     }catch(err){
@@ -149,6 +169,7 @@ const savedOn = at=>new Date(at).toLocaleString('en-GB', { day:'numeric', month:
   // Nothing saved on this device yet: wait for the server.
   try{
     await connect(lastId);
+    handleReturn();
   }catch(err){
     console.error(err);
     state.offline = true;
@@ -186,4 +207,29 @@ document.addEventListener('timetable:changed', ()=>{
 // Installed app: double-clicking a saved calendar (.ics) file opens the app and imports it (manifest file_handlers).
 if('launchQueue' in window) window.launchQueue.setConsumer(async params=>{
   for(const h of params.files || []){ try{ await openCalendarFile(await h.getFile()); }catch{ toast('Could not read that file'); } }
+});
+
+/* Several devices: when the app comes back into view, or every minute while it is open, fetch the student's own
+   record and use it if another device saved something newer (tasks, grades, appearance and so on). */
+let lastPull = 0;
+async function pullOwnRecord(){
+  if(!sb || state.offline || state.syncing || !state.currentStudentId || document.hidden || Date.now() - lastPull < 20000) return;
+  try{
+    if((await pendingStudents()).length) return; // our own unsent changes come first
+    lastPull = Date.now();
+    const s = await fetchStudent(state.currentStudentId), cur = state.currentStudent;
+    if(s && cur && s.id === cur.id && (s.updated_at || '') > (cur.updated_at || '')){
+      state.currentStudent = s;
+      applyPrefs(s.extras?.prefs);
+      redrawWhenIdle();
+    }
+  }catch{}
+}
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) pullOwnRecord(); });
+window.addEventListener('focus', pullOwnRecord);
+setInterval(pullOwnRecord, 60000);
+
+/* Confirmed your email in another tab or on another device: carry on here without asking again. */
+if(sb) sb.auth.onAuthStateChange((event, session)=>{
+  if(event === 'SIGNED_IN' && session && !state.session && document.getElementById('verifyCard')) afterSignIn(session);
 });

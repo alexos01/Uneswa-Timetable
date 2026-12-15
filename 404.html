@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Opening UNESWA Timetable</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#F1F5F2;color:#1B2620;text-align:center;padding:24px}
+  a{display:inline-block;margin-top:14px;background:#1F3D2E;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600}
+  @media (prefers-color-scheme:dark){body{background:#0E1713;color:#E6EEE8}a{background:#2F6B4A}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Taking you to the app</h1>
+  <p id="msg">This page does not exist, so we are sending you to UNESWA Timetable.</p>
+  <a id="go" href="./">Open the app</a>
+</main>
+<script>
+/* Served by the host for any address that does not exist, including the page an email confirmation link
+   lands on when the redirect address is not exactly the app. We send the person to the app and keep what
+   came after the address (?code=... or #access_token=...), so the app can sign them in with it.
+   On GitHub project pages the app lives in the first folder (/Uneswa-Timetable/); elsewhere it is the root. */
+(function(){
+  var seg = location.pathname.split('/')[1] || '';
+  var base = /\.github\.io$/i.test(location.hostname) && seg ? '/' + seg + '/' : '/';
+  var go = document.getElementById('go');
+  go.href = base;
+  var target = base + location.search + location.hash;
+  if(location.pathname === base) return; // already there: never loop
+  location.replace(target);
+})();
+</script>
+</body>
+</html>

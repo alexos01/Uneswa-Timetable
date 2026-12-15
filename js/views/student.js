@@ -1,3 +1,4 @@
+import { appBase } from '../lib/site.js';
 import { sb, checkSemesterReset, fetchStudent, saveStudent, ensureCampus, goneOffline, studentAccountStatus, studentSignIn, studentSignOut } from '../db.js';
 import { getToken } from '../student-token.js';
 import { afterSignIn, renderVerifyEmail } from './staff.js';
@@ -173,7 +174,7 @@ function renderPasswordGate(){
         if(pass.length < 8) return fail('Choose a password of at least 8 characters.');
         if(pass !== q('#gatePass2').value) return fail("The two passwords don't match.");
         if(!q('#gateTerms').checked) return fail('Please agree to the Terms and the Privacy Policy to create your account.');
-        const { data, error } = await sb.auth.signUp({ email, password: pass });
+        const { data, error } = await sb.auth.signUp({ email, password: pass, options:{ emailRedirectTo:appBase(location) } });
         if(error) return fail(error.message);
         recordAcceptance();
         if(!data.session){ gateStep = { kind:'verify', email }; render(); return; }

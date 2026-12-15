@@ -15,7 +15,7 @@ export function renderOnboarding(){
   const pending = req?.status === 'pending';
 
   wrap.innerHTML = `<div class="pagehead"><div><h2 class="pagetitle">${pending ? 'Request sent' : 'Welcome. What are you?'}</h2>
-      <p class="pagesub">Signed in as ${esc(email)}</p></div><button class="btn secondary small" id="obSignOut">Sign out</button></div>
+      <p class="pagesub">Signed in as ${esc(email)}</p></div><span class="staffbtns"><button class="btn secondary small" id="staffSettingsBtn" type="button">Settings</button><button class="btn secondary small" id="obSignOut">Sign out</button></span></div>
     ${pending ? `<section class="card statuscard" id="reqPending"><h2><span class="htitle">Waiting for approval</span></h2>
         <p>You asked to be a <b>${esc(roleLabel(req.role))}</b> on <b>${esc(campusLabel(req.campus_id))}</b>. An admin has to approve it before you can post anything. Until then you can use the app as a student.</p>
         <div class="row"><button class="btn" id="recheck">Check again</button><button class="btn secondary" id="asStudent">Use the app as a student</button><button class="btn secondary" id="changeReq">Change my request</button></div></section>` : `
