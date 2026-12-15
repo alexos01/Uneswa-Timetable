@@ -8,8 +8,15 @@ before(async ()=>{ server = await startServer(); browser = await launch(); });
 after(async ()=>{ await browser?.close(); await server?.close(); });
 
 async function studentSignIn(page){
-  await page.fill('#gateId', '202100123'); await page.fill('#gateName', 'Test Student');
-  await page.click('#gateGo'); await page.waitForSelector('#facSel');
+  await page.fill('#gateId', '202100123');
+  if(await page.locator('#gateName').isVisible()) await page.fill('#gateName', 'Test Student');
+  await page.click('#gateGo');
+  await page.waitForSelector('#gatePass, #facSel');
+  if(await page.locator('#gatePass').count()){ // after migration 004 a new student chooses a password
+    await page.fill('#gateName', 'Test Student'); await page.fill('#gatePass', 'secret1'); await page.fill('#gatePass2', 'secret1');
+    await page.click('#gateGo');
+  }
+  await page.waitForSelector('#facSel');
 }
 async function staffSignIn(page, email, tab='#tab-staff'){
   await page.click(tab); await page.fill('#adminEmail', email); await page.fill('#adminPass', 'secret');
@@ -68,13 +75,13 @@ test('student sees this campus\'s official PDFs only', async ()=>{
   const card = await page.textContent('#officialDocs');
   assert.match(card, /Semester 1 composite/); assert.match(card, /2\.0 MB/);
   assert.doesNotMatch(card, /Luyengo exams/);
-  assert.equal(await page.getAttribute('#officialDocs a', 'href'), 'https://files.test/official-timetables/kwaluseni/1-composite.pdf');
+  assert.match(await page.getAttribute('#officialDocs a', 'href'), /__storage__\/official-timetables%2Fkwaluseni%2F1-composite\.pdf$/);
   assert.deepEqual(errors, []);
 });
 
 test('lecturer proposes a group, adds a session that must name a lecturer', async ()=>{
   const { page, errors } = await openApp(browser, server.url, v5Seed());
-  await staffSignIn(page, 'lect@test.local', '#tab-lecturer');
+  await staffSignIn(page, 'lect@test.local');
   await page.waitForSelector('#grCreate');
   await page.fill('#grName', 'Physics tutorials'); await page.selectOption('#grKind', 'group');
   await page.click('#grCreate');

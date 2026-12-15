@@ -1,12 +1,14 @@
 import { DAYS, HOURS } from '../config.js';
-import { checkSemesterReset, fetchStudent, saveStudent, ensureCampus, goneOffline } from '../db.js';
+import { checkSemesterReset, fetchStudent, saveStudent, ensureCampus, goneOffline, studentAccountStatus, studentSignIn, studentSignOut } from '../db.js';
+import { getToken } from '../student-token.js';
 import { cachedStudent } from '../cache.js';
 import { isNetworkError } from '../sync.js';
 import { renderNoticeList } from './notices.js';
 import { isNative, requestNotificationPermission } from '../platform.js';
 import { pushAvailable } from '../push.js';
 import { courseTimetable, exportCoursePdf, exportPdf } from '../pdf.js';
-import { saveText } from '../platform.js';
+import { saveText, shareBlob } from '../platform.js';
+import { savedPdf, timetablePdf } from '../timetable-pdf.js';
 import { templateHeader, toCsv } from '../lib/csv.js';
 import { render } from '../render.js';
 import { browsableModules, facName, moduleYear, progName, state, yearLabel } from '../state.js';
@@ -15,7 +17,9 @@ import { esc, toast } from '../util.js';
 import { renderStudyPlan } from './study-plan.js';
 import { renderOfficialDocuments } from './documents.js';
 import { mergeSessions, searchModules, sortSessions, subjectOf } from '../lib/modules.js';
-import { changeFor, formatDay, localIsoDate, noticeSummary } from '../lib/notices.js';
+import { buildCalendar } from '../lib/calendar.js';
+import { changeFor, formatDay, localIsoDate, noticeSummary, noticesFor } from '../lib/notices.js';
+import { MAX_MINUTES_BEFORE, MINUTES_SHORTCUTS, MIN_MINUTES_BEFORE, parseMinutesBefore } from '../lib/reminders.js';
 
 /* Student view */
 /** The student's timetable rows exactly as stored: one per hour slot. Use for ids and saving. */
@@ -57,7 +61,100 @@ export function nextClass(student){
   return null;
 }
 
+/* Sign-in with a password (migration 004), in two steps: the student number, then
+   the password, or choosing one when the number has none yet. */
+let gateStep = null; // { id, status, campus } once the number has been checked
+const MIN_PASSWORD = 6;
+const STUDENT_ID = /^[0-9A-Za-z]{4,20}$/;
+
+function signInError(r){
+  if(r.error === 'wrong_password') return `Wrong password. ${r.attempts_left} more ${r.attempts_left===1?'try':'tries'} before this number is locked for 15 minutes.`;
+  if(r.error === 'locked') return `Too many wrong passwords. Try again after ${new Date(r.until).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}.`;
+  if(r.error === 'short_password') return `Passwords need at least ${MIN_PASSWORD} characters.`;
+  if(r.error === 'bad_id') return 'Check your student number.';
+  return 'Something went wrong. Try again.';
+}
+
+/** Signed in: open the student's timetable on their campus. */
+async function enterTimetable(student){
+  if(state.caps.campuses && student.campus_id) await ensureCampus(student.campus_id);
+  const wasReset = checkSemesterReset(student);
+  if(wasReset) await saveStudent(student); else state.currentStudent = student;
+  if(!state.currentStudent) return; // signed out again while saving
+  state.currentStudentId = student.id; state.resetNotice = wasReset; state.gateNotice = null; gateStep = null;
+  try{ localStorage.setItem('uneswa_last_student', student.id); }catch{}
+  document.dispatchEvent(new CustomEvent('timetable:changed'));
+  render();
+}
+
+function renderPasswordGate(){
+  const wrap = document.createElement('div');
+  const step = gateStep;
+  const campusField = state.caps.campuses ? `<div class="field"><label for="gateCampus">Campus</label><select id="gateCampus">${state.campuses.map(c=>`<option value="${esc(c.id)}" ${c.id===(step?.campus||state.campusId)?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>` : '';
+  const choosing = step && step.status !== 'password';
+  const title = !step ? 'Find your timetable' : step.status === 'password' ? 'Enter your password' : step.status === 'new' ? 'Create your timetable' : 'Choose a password';
+  const intro = !step ? '' : step.status === 'no_password'
+    ? `<p class="muted">Student number <b>${esc(step.id)}</b> has no password yet. Choose one now. From then on it opens this timetable on any phone.</p>`
+    : step.status === 'new' ? `<p class="muted">Student number <b>${esc(step.id)}</b> is new here. Choose a password to keep your timetable yours.</p>`
+    : `<p class="muted">Student number <b>${esc(step.id)}</b></p>`;
+  wrap.innerHTML = `<form class="adminlock card" id="gateForm" novalidate>
+    <h2 style="justify-content:center;"><span class="htitle">${title}</span></h2>
+    ${state.gateNotice && !step ? `<div class="warnbox">${esc(state.gateNotice)}</div>` : ''}
+    ${!step ? `<div class="field"><label for="gateId">Student number</label><input id="gateId" autocomplete="username" inputmode="numeric" placeholder="e.g. 202100123"></div>${campusField}`
+      : `${intro}<input type="hidden" id="gateId" autocomplete="username" value="${esc(step.id)}">
+        ${step.status === 'new' ? '<div class="field"><label for="gateName">Your name</label><input id="gateName" autocomplete="name" placeholder="e.g. Nomvula Dlamini"></div>' : ''}
+        <div class="field"><label for="gatePass">${choosing ? 'Choose a password' : 'Password'}</label><input id="gatePass" type="password" autocomplete="${choosing ? 'new-password' : 'current-password'}"></div>
+        ${choosing ? '<div class="field"><label for="gatePass2">Type it again</label><input id="gatePass2" type="password" autocomplete="new-password"></div>' : ''}`}
+    <div id="gateError" class="warnbox" hidden></div>
+    <button class="btn terracotta" id="gateGo" type="submit" style="width:100%;">${!step ? 'Continue' : step.status === 'password' ? 'Sign in' : step.status === 'new' ? 'Create my timetable' : 'Set password'}</button>
+    ${step ? `<div class="row" style="justify-content:space-between;margin-top:10px;"><button class="btn small secondary" type="button" id="gateBack">Use another number</button>
+      ${step.status === 'password' ? '<span class="muted">Forgot it? Your campus admin can reset it.</span>' : `<span class="muted">At least ${MIN_PASSWORD} characters.</span>`}</div>`
+      : '<div class="muted" style="margin-top:10px;">Your module choices are saved to your student number, behind a password you choose.</div>'}
+  </form>`;
+  setTimeout(()=>{
+    const q = id=>wrap.querySelector(id);
+    const btn = q('#gateGo');
+    const fail = msg=>{ const e = q('#gateError'); e.textContent = msg; e.hidden = false; btn.disabled = false; };
+    q('#gateBack')?.addEventListener('click', ()=>{ gateStep = null; render(); });
+    (q('#gatePass') || q('#gateId'))?.focus();
+    q('#gateForm').onsubmit = async e=>{
+      e.preventDefault();
+      btn.disabled = true;
+      if(!step){
+        const id = q('#gateId').value.trim();
+        if(!STUDENT_ID.test(id)) return fail('Enter your student number.');
+        const campus = q('#gateCampus')?.value || null;
+        if(state.offline){
+          // Offline, only a student already signed in on this device can get back in.
+          const cached = getToken(id) ? await cachedStudent(id) : null;
+          if(!cached) return fail("You're offline. Connect to the internet to sign in.");
+          return enterTimetable(cached);
+        }
+        try{ gateStep = { id, status: await studentAccountStatus(id), campus }; render(); }
+        catch(err){
+          if(isNetworkError(err)){ goneOffline(); return fail("You're offline. Connect to the internet to sign in."); }
+          fail('Could not check your student number: '+err.message);
+        }
+        return;
+      }
+      const pass = q('#gatePass').value;
+      if(pass.length < MIN_PASSWORD) return fail(`Passwords need at least ${MIN_PASSWORD} characters.`);
+      if(choosing && pass !== q('#gatePass2').value) return fail("The two passwords don't match.");
+      try{
+        const r = await studentSignIn(step.id, pass, { name: q('#gateName')?.value.trim() || null, campus: step.campus });
+        if(r.error) return fail(signInError(r));
+        await enterTimetable(r.student);
+      }catch(err){
+        if(isNetworkError(err)){ goneOffline(); return fail("You're offline. Connect to the internet to sign in."); }
+        fail('Could not sign in: '+err.message);
+      }
+    };
+  },0);
+  return wrap;
+}
+
 export function renderStudentGate(){
+  if(state.caps.v4) return renderPasswordGate();
   const wrap=document.createElement('div');
   wrap.innerHTML = `<div class="adminlock card">
     <h2 style="justify-content:center;"><span class="htitle">Find your timetable</span></h2>
@@ -118,7 +215,7 @@ export function renderStudent(){
   idbar.className='row'; idbar.style.marginBottom='14px'; idbar.style.justifyContent='space-between';
   idbar.innerHTML = `<span class="muted">Signed in as <b>${esc(student.name||student.id)}</b> (${esc(student.id)})</span>
     <span class="row">${state.caps.campuses ? `<label class="campusswitch">Campus <select id="studentCampusSel">${state.campuses.map(c=>`<option value="${esc(c.id)}" ${c.id===state.campusId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}
-    <button class="btn small secondary" id="switchStudentBtn">Switch student</button></span>`;
+    <button class="btn small secondary" id="switchStudentBtn">${state.caps.v4 ? 'Sign out' : 'Switch student'}</button></span>`;
   wrap.appendChild(idbar);
   setTimeout(()=>{
     const csel = document.getElementById('studentCampusSel');
@@ -132,7 +229,8 @@ export function renderStudent(){
       document.dispatchEvent(new CustomEvent('timetable:changed'));
       render();
     };
-    document.getElementById('switchStudentBtn').onclick=()=>{
+    document.getElementById('switchStudentBtn').onclick=async ()=>{
+      if(state.caps.v4) await studentSignOut(student.id);
       state.currentStudentId=null; state.currentStudent=null;
       try{ localStorage.removeItem('uneswa_last_student'); }catch{}
       document.dispatchEvent(new CustomEvent('timetable:changed')); // clears this student's reminders
@@ -143,7 +241,7 @@ export function renderStudent(){
   const nc = nextClass(student);
   const banner=document.createElement('div');
   if(nc){
-    const change = changeFor(state.notices, nc.mod.code, localIsoDate(nc.date), nc.mod.start_time);
+    const change = changeFor(noticesFor(state.notices, myModules(student)), nc.mod.code, localIsoDate(nc.date), nc.mod.start_time);
     const when = nc.when.charAt(0).toUpperCase() + nc.when.slice(1);
     banner.className='today-banner';
     banner.innerHTML = `<h2 class="next">${esc(when)} ${esc(nc.mod.start_time)} · ${esc(nc.mod.code)}</h2>
@@ -186,7 +284,8 @@ export function renderStudent(){
       <h2><span class="htitle">Reminders</span></h2>
       <label class="row" style="font-size:13px;"><input type="checkbox" id="notifToggle" ${state.notif.enabled?'checked':''}> Notify me before class starts</label>
       <div class="field" style="margin-top:10px;"><label>Minutes before</label>
-        <select id="notifMins">${[5,10,15,30,60].map(m=>`<option value="${m}" ${state.notif.minutesBefore===m?'selected':''}>${m} minutes</option>`).join('')}</select></div>
+        <div class="row minsrow"><input id="notifMins" type="number" inputmode="numeric" min="${MIN_MINUTES_BEFORE}" max="${MAX_MINUTES_BEFORE}" step="1" value="${state.notif.minutesBefore}"> <span class="muted">minutes</span></div>
+        <div class="row minsrow" style="margin-top:6px;">${MINUTES_SHORTCUTS.map(m=>`<button class="btn small secondary" data-mins="${m}">${m}</button>`).join('')}</div></div>
       <div class="muted">${reminderHelp()}</div>
     </div>`;
   grid2.appendChild(left);
@@ -194,8 +293,8 @@ export function renderStudent(){
   const right=document.createElement('div');
   right.appendChild(renderMyCourses(student));
   if(state.caps.notices){
-    const codes = [...new Set(myModules(student).map(m=>m.code))];
-    right.appendChild(renderNoticeList(codes, { title:'Coming up: tests and class changes' }));
+    const sessions = myModules(student);
+    right.appendChild(renderNoticeList([...new Set(sessions.map(m=>m.code))], { title:'Coming up: tests and class changes', sessions }));
   }
   right.appendChild(renderWeekGrid(student));
   right.appendChild(renderExamsCard(student));
@@ -204,6 +303,8 @@ export function renderStudent(){
   if(officialDocs) right.appendChild(officialDocs);
   grid2.appendChild(right);
   wrap.appendChild(grid2);
+  const pdfCard = renderTimetablePdfCard();
+  if(pdfCard) wrap.appendChild(pdfCard);
 
   setTimeout(()=>{
     const facSel = document.getElementById('facSel');
@@ -265,7 +366,14 @@ export function renderStudent(){
       }
       saveNotif();
     };
-    document.getElementById('notifMins').onchange = e=>{ state.notif.minutesBefore=Number(e.target.value); saveNotif(); };
+    const minsInput = document.getElementById('notifMins');
+    const setMins = n=>{ minsInput.value = n; if(n===state.notif.minutesBefore) return; state.notif.minutesBefore = n; saveNotif(); };
+    minsInput.onchange = ()=>{
+      const n = parseMinutesBefore(minsInput.value);
+      if(n===null){ toast(`Choose between ${MIN_MINUTES_BEFORE} and ${MAX_MINUTES_BEFORE} minutes`); minsInput.value = state.notif.minutesBefore; return; }
+      setMins(n);
+    };
+    document.querySelectorAll('[data-mins]').forEach(b=>{ b.onclick = ()=>setMins(Number(b.dataset.mins)); });
   },0);
 
   return wrap;
@@ -295,6 +403,14 @@ export async function toggleModuleGroup(student, ids, checked){
   await saveStudent(student);
   document.dispatchEvent(new CustomEvent('timetable:changed'));
   render();
+}
+
+/** The student's classes and exams as an .ics file for their phone or Google calendar. */
+function exportCalendar(student){
+  const ics = buildCalendar({ sessions: mySessions(student), exams: myExams(student), calendarName: `UNESWA Timetable (${student.id})` });
+  saveText(ics, `${(student.name||student.id).trim().replace(/[^A-Za-z0-9.]+/g, '-')}-timetable.ics`, 'text/calendar')
+    .then(how=>toast(how === 'shared' ? 'Calendar file ready: choose your calendar app' : 'Calendar file downloaded. Open it to add your classes to your calendar.'))
+    .catch(err=>{ if(!/cancel/i.test(err?.message||'')) toast('Could not save the calendar file: '+(err?.message||err)); });
 }
 
 function exportCourseCsv(programmeId, year){
@@ -379,7 +495,7 @@ export function renderMyCourses(student){
 export function renderWeekGrid(student){
   const card=document.createElement('div'); card.className='card';
   const mods = mySessions(student); // a 3-hour class is one entry in its first hour, not three
-  card.innerHTML = `<h2><span class="htitle">Weekly timetable</span>${mods.length ? ' <button class="btn small terracotta" id="exportPdfBtn">Export PDF</button>' : ''}</h2>`;
+  card.innerHTML = `<h2><span class="htitle">Weekly timetable</span>${mods.length ? ' <span class="row"><button class="btn small secondary" id="exportIcsBtn">Add to calendar</button><button class="btn small terracotta" id="exportPdfBtn">Export PDF</button></span>' : ''}</h2>`;
   if(mods.length===0){ card.appendChild(Object.assign(document.createElement('div'),{className:'empty-state',textContent:'Your week fills in as you add modules.'})); return card; }
   const table=document.createElement('table'); table.className='grid';
   let thead='<tr><th class="timecol">Time</th>'+DAYS.map(d=>`<th>${d}</th>`).join('')+'</tr>';
@@ -397,7 +513,41 @@ export function renderWeekGrid(student){
   const scroller = document.createElement('div'); scroller.className = 'tablewrap'; // scrolls sideways on a phone
   scroller.appendChild(table);
   card.appendChild(scroller);
-  setTimeout(()=>{ document.getElementById('exportPdfBtn').onclick = ()=>exportPdf(student); },0);
+  setTimeout(()=>{
+    document.getElementById('exportPdfBtn').onclick = ()=>exportPdf(student);
+    document.getElementById('exportIcsBtn').onclick = ()=>exportCalendar(student);
+  },0);
+  return card;
+}
+
+/** The university's own timetable PDF, at the bottom of the page. Opens from the copy on
+    the device when there is one, so it works offline. */
+function renderTimetablePdfCard(){
+  const pdf = timetablePdf();
+  if(!pdf) return null;
+  const card = document.createElement('div'); card.className = 'card pdfcard';
+  const day = pdf.at ? ' on ' + new Date(pdf.at).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }) : '';
+  card.innerHTML = `<h2><span class="htitle">Official timetable</span></h2>
+    <p class="muted">The timetable PDF from the university, uploaded${esc(day)}. If a class here looks different, the PDF and your department have the final word.</p>
+    <div class="row"><a class="btn secondary" id="ttPdfLink" href="${esc(pdf.url)}" target="_blank" rel="noopener">Open the PDF</a>
+      <span class="muted" id="ttPdfState"></span></div>`;
+  const link = card.querySelector('#ttPdfLink'), note = card.querySelector('#ttPdfState');
+  savedPdf().then(blob=>{
+    if(blob){
+      note.textContent = 'Saved on this device';
+      if(!isNative){ link.href = URL.createObjectURL(blob); link.download = pdf.name; }
+    }else if(state.offline){
+      link.removeAttribute('href'); link.classList.add('disabled');
+      note.textContent = 'Not saved on this device yet. Open the app once with a connection.';
+    }
+  });
+  if(isNative) link.onclick = async e=>{
+    e.preventDefault();
+    try{
+      const blob = await savedPdf() || await fetch(pdf.url).then(r=>{ if(!r.ok) throw new Error('download failed'); return r.blob(); });
+      await shareBlob(blob, pdf.name, 'Open the timetable PDF');
+    }catch(err){ if(!/cancel/i.test(err?.message||'')) toast('Could not open the PDF: '+(err?.message||err)); }
+  };
   return card;
 }
 

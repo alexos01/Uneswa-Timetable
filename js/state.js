@@ -4,8 +4,8 @@ import { publicModules } from './lib/levels.js';
 export const state = {
   faculties:[], programmes:[], modules:[], exams:[],
   meta:{semester:"Not set yet", updated_at:null, semester_version:1},
-  caps:{ campuses:false, notices:false, v3:false, v5:false }, campuses:[], campusId:'',
-  session:null, staff:null, announcements:[], notices:[], documents:[], loadedAt:null, offline:false, pendingSync:0,
+  caps:{ campuses:false, notices:false, v3:false, v4:false, v5:false }, campuses:[], campusId:'',
+  session:null, staff:null, announcements:[], notices:[], documents:[], loadedAt:null, offline:false, syncing:false, pendingSync:0, gateNotice:null,
   currentStudentId:null, currentStudent:null, resetNotice:false,
   pickLevel:'', pickFaculty:'', pickProgramme:'', pickYear:'', pickSubject:'', searchQuery:'', searchAllCourses:false,
   notif:{enabled:false, minutesBefore:10},

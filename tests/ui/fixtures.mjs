@@ -74,6 +74,20 @@ export function v3Seed(){
   return s;
 }
 
+/** After migration 004: notices for one course, timetable PDF, student passwords. */
+export function v4Seed(){
+  const s = v3Seed();
+  s.schemaVersion = 4;
+  return s;
+}
+
+/** localStorage for a device already signed in as `id` on a v4 seed (adds the session to the seed). */
+export function signedInAs(seed, id){
+  const token = `token-${id}`;
+  (seed.tables.student_sessions = seed.tables.student_sessions || []).push({ token, student_id:id });
+  return { uneswa_last_student:id, uneswa_student_token: JSON.stringify({ id, token }) };
+}
+
 /** After migration 005: levels, groups and staff timetables, study plan, official PDFs. */
 export function v5Seed(){
   const s = v3Seed();

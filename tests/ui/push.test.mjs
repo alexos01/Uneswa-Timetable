@@ -7,14 +7,16 @@ let server, browser;
 before(async ()=>{ server = await startServer(); browser = await launch(); });
 after(async ()=>{ await browser?.close(); await server?.close(); });
 
-// Whatever key js/config.js ships with, each test sets its own: a dummy key to turn
-// push on, or '' to turn it off.
-const withPushKey = (key = 'BPushTestKey')=>async ({ context })=>{
-  await context.route('**/js/config.js', async route=>{
-    const res = await route.fetch();
-    route.fulfill({ response: res, body: (await res.text()).replace(/PUSH_PUBLIC_KEY = "[^"]*"/, `PUSH_PUBLIC_KEY = "${key}"`) });
-  });
-};
+// The tests set the push key themselves, whatever js/config.js ships with.
+function pushKey(key){
+  return async ({ context })=>{
+    await context.route('**/js/config.js', async route=>{
+      const res = await route.fetch();
+      route.fulfill({ response: res, body: (await res.text()).replace(/PUSH_PUBLIC_KEY = "[^"]*"/, `PUSH_PUBLIC_KEY = "${key}"`) });
+    });
+  };
+}
+const withPushKey = pushKey('BPushTestKey');
 
 // A stand-in for the browser's push service, which needs Google's servers.
 function fakePushService(){
@@ -45,7 +47,7 @@ function seedStudent(){
 
 test('turning reminders on subscribes this browser with the student\'s sessions; off removes it', async ()=>{
   const { page, errors } = await openApp(browser, server.url, seedStudent(), {
-    initScript: fakePushService, beforeLoad: withPushKey(),
+    initScript: fakePushService, beforeLoad: withPushKey,
     localStorage:{ uneswa_last_student:'202100200' },
   });
   await page.waitForSelector('#notifToggle');
@@ -59,8 +61,16 @@ test('turning reminders on subscribes this browser with the student\'s sessions;
   assert.equal(sub.campus_id, 'kwaluseni');
   assert.equal(sub.minutes_before, 10);
 
-  await page.selectOption('#notifMins', '30');
+  await page.click('[data-mins="30"]');
   await page.waitForFunction(()=>window.__FAKE_TABLES__.push_subscriptions[0]?.minutes_before === 30);
+  await page.fill('#notifMins', '45');
+  await page.press('#notifMins', 'Enter');
+  await page.waitForFunction(()=>window.__FAKE_TABLES__.push_subscriptions[0]?.minutes_before === 45);
+  await page.fill('#notifMins', '500');
+  await page.press('#notifMins', 'Enter');
+  await page.waitForFunction(()=>document.querySelector('#notifMins').value === '45');
+  assert.match(await page.textContent('#toast'), /between 1 and 120/);
+  assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('uneswa_notif'))).minutesBefore, 45);
 
   await page.uncheck('#notifToggle');
   await page.waitForFunction(()=>window.__FAKE_TABLES__.push_subscriptions.length === 0);
@@ -71,7 +81,7 @@ test('turning reminders on subscribes this browser with the student\'s sessions;
 test('without a push key the browser is not subscribed', async ()=>{
   const seed = seedStudent();
   const { page, errors } = await openApp(browser, server.url, seed, {
-    initScript: fakePushService, beforeLoad: withPushKey(''),
+    initScript: fakePushService, beforeLoad: pushKey(''),
     localStorage:{ uneswa_last_student:'202100200', uneswa_notif: JSON.stringify({ enabled:true, minutesBefore:10 }) },
   });
   await page.waitForSelector('#notifToggle');
@@ -82,7 +92,7 @@ test('without a push key the browser is not subscribed', async ()=>{
 });
 
 test('the service worker shows a pushed message as a notification', async ()=>{
-  const { page, context, errors } = await openApp(browser, server.url, v3Seed(), { serviceWorkers:'allow', beforeLoad: withPushKey('') });
+  const { page, context, errors } = await openApp(browser, server.url, v3Seed(), { serviceWorkers:'allow' });
   await context.grantPermissions(['notifications'], { origin: server.url.replace(/\/$/, '') });
   await page.evaluate(()=>navigator.serviceWorker.ready);
   const cdp = await context.newCDPSession(page);
