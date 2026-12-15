@@ -7,13 +7,15 @@
    their next visit, and fall back to the copy when the network is slow or gone.
    Add any new file under js/, css/, vendor/ or icons/ to APP_FILES:
    tests/unit/sw.test.mjs fails until you do. */
-const CACHE = 'uneswa-app-v1';
+const CACHE = 'uneswa-app-v2';
 const FONT_CACHE = 'uneswa-fonts-v1';
 const NETWORK_TIMEOUT_MS = 4000;
 
 const APP_FILES = [
   './',
   'index.html',
+  'terms.html',
+  'privacy.html',
   'manifest.webmanifest',
   'css/app.css',
   'js/ai-import.js',
@@ -26,6 +28,8 @@ const APP_FILES = [
   'js/lib/agenda.js',
   'js/lib/documents.js',
   'js/lib/groups.js',
+  'js/lib/launch.js',
+  'js/lib/legal.js',
   'js/lib/levels.js',
   'js/lib/modules.js',
   'js/lib/studyplan.js',
@@ -56,6 +60,7 @@ const APP_FILES = [
   'js/views/documents.js',
   'js/views/footer.js',
   'js/views/groups.js',
+  'js/views/landing.js',
   'js/views/lecturer.js',
   'js/views/notices.js',
   'js/views/rep.js',
@@ -74,6 +79,8 @@ const APP_FILES = [
   'icons/favicon-32.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/icon-maskable-192.png',
+  'icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', event=>{

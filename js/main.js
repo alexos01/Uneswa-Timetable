@@ -9,6 +9,7 @@ import { flushOutbox, pendingStudents } from './sync.js';
 import { hideSplash, initShell, initWebApp } from './platform.js';
 import { toast } from './util.js';
 import { keepPdfOnDevice } from './timetable-pdf.js';
+import { parseLaunch } from './lib/launch.js';
 
 function readLocal(key){ try{ return localStorage.getItem(key); }catch{ return null; } }
 
@@ -92,6 +93,9 @@ const savedOn = at=>new Date(at).toLocaleString('en-GB', { day:'numeric', month:
   const savedNotif = readLocal('uneswa_notif');
   if(savedNotif){ try{ state.notif = JSON.parse(savedNotif); }catch{} }
   state.campusId = readLocal('uneswa_campus') || DEFAULT_CAMPUS;
+  { const launch = parseLaunch(location.search); // an installed app's shortcuts open a given tab or view
+    if(launch.view) state.viewMode = launch.view;
+    if(launch.tab) state.tab = launch.tab; }
   const lastId = readLocal('uneswa_last_student');
   const show = ()=>{
     render();

@@ -1,0 +1,75 @@
+import { esc } from '../util.js';
+import { state } from '../state.js';
+
+/* The welcome page shown before anyone has signed in: a photo header with the sign-in
+   form beside it, what the app does, who it is for, and common questions.
+   Pictures are loaded from the University of Eswatini website (uneswa.ac.sz). Each one
+   hides itself if it cannot load (offline, or the address changes), so nothing breaks. */
+const BASE = 'https://www.uneswa.ac.sz/wp-content/uploads/';
+export const PHOTOS = {
+  hero:          BASE + '2025/04/IMG_1218-1024x683.jpg',
+  undergraduate: BASE + '2026/11/R6EC0096-1024x683.jpg',
+  postgraduate:  BASE + '2026/11/PHO05277-1024x683.jpg',
+  distance:      BASE + '2025/04/distance-learning-1024x684.jpg',
+  research:      BASE + '2019/09/IMG_1904-1024x683.jpg',
+};
+
+const ICONS = {
+  calendar:'<path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>',
+  exam:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>',
+  tasks:'<path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',
+  bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/>',
+  offline:'<path d="M12 4v10m0 0-4-4m4 4 4-4M5 18h14"/>',
+  plan:'<path d="M4 6h16M4 12h10M4 18h6M17 14l3 3-3 3"/>',
+};
+const FEATURES = [
+  ['calendar', 'Day, week, month and agenda', 'See your classes the way you plan your life. Every subject gets its own colour.'],
+  ['exam', 'Exams on your timetable', 'Only your own exams, each one once, with a countdown to the next.'],
+  ['tasks', 'Tasks and homework', 'Add due dates, track progress and see what is overdue on your Today card.'],
+  ['plan', 'Study plan you can drag', 'Block out revision time, stretch it, move it and add notes.'],
+  ['bell', 'Reminders and alerts', 'Get a nudge before class, and a message when a class is late, cancelled or moved.'],
+  ['offline', 'Works without data', 'Install it on your phone. Your timetable opens even with no connection.'],
+];
+const AUDIENCE = [
+  ['undergraduate', 'Undergraduate', 'Degrees across every faculty, with your year and subjects filtered for you.'],
+  ['postgraduate', 'Postgraduate and master\'s', 'Postgraduate diplomas, PGCE, master\'s and PhD timetables.'],
+  ['distance', 'Distance education (IDE)', 'A timetable that follows you wherever you study from.'],
+  ['research', 'Groups and staff', 'Repeat groups, societies and lecturers\' own weeks, added by staff and approved by an admin.'],
+];
+const FAQ = [
+  ['Is this the university\'s official timetable?', 'No. It is a student-built tool. Always check official notices from your department for changes.'],
+  ['Does it cost anything?', 'No. It is free to use.'],
+  ['Do I need data to use it?', 'You need a connection to sign in and to get updates. After that your timetable is saved on your phone and opens offline.'],
+  ['I forgot my password', 'Ask your campus admin to reset it, then choose a new one the next time you sign in.'],
+  ['Who can see my timetable?', 'Only you, using your student number and password. Campus admins can see the student list for their campus so they can help with problems. Read the Privacy Policy for the details.'],
+];
+
+const icon = name=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+const photo = (src, cls)=>`<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+
+/** Wraps the sign-in form (`gate`) in the welcome page. */
+export function renderLanding(gate){
+  const page = document.createElement('div'); page.className = 'landing';
+  const campuses = state.campuses?.length ? state.campuses.map(c=>c.name).join(', ') : 'Kwaluseni, Luyengo and Mbabane';
+  page.innerHTML = `<section class="hero">${photo(PHOTOS.hero, 'herobg')}<div class="heroshade"></div>
+      <div class="herogrid"><div class="herotext">
+        <span class="eyebrow">For University of Eswatini students</span>
+        <div class="herotitle" role="heading" aria-level="2">Your classes, exams and study time in one place</div>
+        <p>Pick your course, tick your modules and your week builds itself. Add your tasks, plan your revision and get reminded before class. It works on every campus: ${esc(campuses)}.</p>
+        <p><a class="btn small secondary heroalt" href="#how">See how it works</a></p>
+      </div><div class="herogate" id="herogate"></div></div></section>
+    <section class="lsection" id="features"><h2>What you get</h2>
+      <div class="featuregrid">${FEATURES.map(([i, t, d])=>`<div class="feature"><span class="ficon">${icon(i)}</span><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div></section>
+    <section class="lsection" id="who"><h2>For every kind of student</h2>
+      <div class="audgrid">${AUDIENCE.map(([k, t, d])=>`<figure class="aud">${photo(PHOTOS[k], 'audimg')}<figcaption><b>${esc(t)}</b><span>${esc(d)}</span></figcaption></figure>`).join('')}</div>
+      <p class="muted photocredit">Photos: <a href="https://www.uneswa.ac.sz" target="_blank" rel="noopener">uneswa.ac.sz</a></p></section>
+    <section class="lsection" id="how"><h2>How it works</h2>
+      <ol class="steps"><li><b>Sign in with your student number.</b><span>Choose a password the first time. It keeps your timetable yours.</span></li>
+        <li><b>Pick your level, faculty and course.</b><span>Tick the modules you take. Subjects and years are filtered for you.</span></li>
+        <li><b>Use it every day.</b><span>Check Today, tick off tasks, drag study blocks and turn on reminders.</span></li></ol></section>
+    <section class="lsection" id="faq"><h2>Questions</h2>
+      ${FAQ.map(([q, a])=>`<details class="faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>`;
+  page.querySelector('#herogate').appendChild(gate);
+  page.querySelectorAll('img').forEach(img=>img.addEventListener('error', ()=>{ img.hidden = true; img.parentElement?.classList.add('nophoto'); }));
+  return page;
+}

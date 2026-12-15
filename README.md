@@ -5,6 +5,7 @@ Personal class and exam timetable for University of Eswatini students. Pick your
 - **Web:** https://alexos01.github.io/Uneswa-Timetable/ (GitHub Pages, served straight from `main`). It can be installed from the browser and opens with no connection; changes made offline sync when the connection returns.
 - **Android / iOS:** the same code inside a [Capacitor](https://capacitorjs.com) shell, with reminders that fire when the app is closed
 - **Backend:** Supabase (Postgres, Auth, Realtime, and an Edge Function for Web Push)
+- **Installable app and Play Store:** see [`docs/pwa-android.md`](docs/pwa-android.md) (PWABuilder or Android Studio, hosting on uneswa.ac.sz)
 - **System design:** [`docs/system-design.html`](docs/system-design.html)
 
 This is a student-built app, not an official university service.
@@ -13,6 +14,7 @@ This is a student-built app, not an official university service.
 
 ```
 index.html               app shell, shared by web and native
+terms.html privacy.html  Terms and Conditions, Privacy Policy (linked from sign-up and the footer)
 sw.js                    service worker (web only): offline app files, install, push messages
 css/app.css
 js/

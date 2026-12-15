@@ -27,6 +27,7 @@ test('a new student chooses a password, stays signed in on this device, and need
   await page.click('#gateGo');
   assert.match(await gateError(page), /don't match/);
   await page.fill('#gatePass2', 'secret1');
+  await page.check('#gateTerms');
   await page.click('#gateGo');
   await page.waitForSelector('#facSel');
   assert.match(await page.textContent('#main'), /Signed in as New Student/);
@@ -71,6 +72,7 @@ test('a student from before passwords is asked to choose one and keeps their mod
   assert.equal(await page.locator('#gateName').count(), 0);
   await page.fill('#gatePass', 'mine123');
   await page.fill('#gatePass2', 'mine123');
+  await page.check('#gateTerms');
   await page.click('#gateGo');
   await page.waitForSelector('table.grid .cell-mod');
   assert.match(await page.textContent('table.grid'), /CSC211/);
@@ -128,6 +130,7 @@ test('a campus admin resets a password: the student is signed out and chooses a 
   assert.match(await page.textContent('#main'), /has no password yet/);
   await page.fill('#gatePass', 'newpass1');
   await page.fill('#gatePass2', 'newpass1');
+  await page.check('#gateTerms');
   await page.click('#gateGo');
   await page.waitForSelector('table.grid .cell-mod');
   assert.match(await page.textContent('table.grid'), /CSC111/);

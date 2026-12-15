@@ -1,15 +1,34 @@
 {
+  "id": "./",
   "name": "UNESWA Timetable",
   "short_name": "Timetable",
-  "description": "Your personal class and exam timetable for UNESWA.",
-  "start_url": "./",
+  "description": "Your class timetable, exams, tasks and study plan for the University of Eswatini, with reminders that work offline.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#F1F5F2",
   "theme_color": "#1F3D2E",
+  "categories": ["education", "productivity"],
+  "prefer_related_applications": false,
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "screenshots/wide-week.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Weekly timetable with classes, exams and study blocks" },
+    { "src": "screenshots/wide-month.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Month view with exams and due tasks" },
+    { "src": "screenshots/narrow-today.png", "sizes": "540x960", "type": "image/png", "form_factor": "narrow", "label": "Today: classes, tasks due and the next exam" },
+    { "src": "screenshots/narrow-agenda.png", "sizes": "540x960", "type": "image/png", "form_factor": "narrow", "label": "Agenda for the next two weeks" }
+  ],
+  "shortcuts": [
+    { "name": "Today", "short_name": "Today", "description": "Open today's classes and tasks", "url": "./?view=day&source=shortcut" },
+    { "name": "Agenda", "short_name": "Agenda", "description": "What is coming up in the next two weeks", "url": "./?view=agenda&source=shortcut" },
+    { "name": "Announcements", "short_name": "News", "description": "Notices from your lecturers and campus", "url": "./?tab=announcements&source=shortcut" }
   ]
 }

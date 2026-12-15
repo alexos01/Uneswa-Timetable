@@ -6,6 +6,7 @@ import { renderAdmin } from './admin.js';
 import { ROLE_LABEL } from './admin-staff.js';
 import { renderLecturer } from './lecturer.js';
 import { renderRep } from './rep.js';
+import { recordAcceptance, termsLabel } from '../lib/legal.js';
 
 /* Staff sign-in and role routing
    Everyone signs in under Staff; afterwards the app moves to the tab for the
@@ -61,8 +62,11 @@ function renderSignIn(title){
     <h2 style="justify-content:center;"><span class="htitle">${esc(canSignUp ? title : 'Admin sign in')}</span></h2>
     <div class="field"><label for="adminEmail">Email</label><input id="adminEmail" type="email" autocomplete="username" placeholder="you@example.com"></div>
     <div class="field"><label for="adminPass">Password</label><input id="adminPass" type="password" autocomplete="current-password"></div>
+    <label class="showpass"><input type="checkbox" id="adminShow"> Show password</label>
     <button class="btn terracotta" id="adminGoBtn" style="width:100%;">Sign in</button>
-    ${canSignUp ? `<button class="btn secondary" id="signUpBtn" style="width:100%;margin-top:8px;">Create a staff account</button>
+    <div style="margin-top:8px;"><button class="linkbtn" type="button" id="forgotBtn">Forgot your password?</button></div>
+    ${canSignUp ? `<div class="divider"></div>${termsLabel('staffTerms')}
+      <button class="btn secondary" id="signUpBtn" style="width:100%;margin-top:8px;">Create a staff account</button>
       <div class="muted" style="margin-top:10px;">Lecturers, class reps and campus admins: create an account, then ask your campus admin to give it a role.</div>`
       : `<div class="muted" style="margin-top:10px;">Create this login once in your Supabase dashboard under Authentication → Users.</div>`}
   </div>`;
@@ -75,18 +79,44 @@ function renderSignIn(title){
       if(error){ toast(error.message); return; }
       await afterSignIn(data.session);
     };
+    document.getElementById('adminShow').onchange = e=>{ document.getElementById('adminPass').type = e.target.checked ? 'text' : 'password'; };
+    document.getElementById('forgotBtn').onclick = async ()=>{
+      const { email } = creds();
+      if(!email){ toast('Type your email above first'); return; }
+      const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+      toast(error ? error.message : 'If that email has an account, a reset link is on its way.');
+    };
     const up = document.getElementById('signUpBtn');
     if(up) up.onclick = async ()=>{
       const { email, password } = creds();
       if(!email || password.length < 8){ toast('Enter your email and a password of at least 8 characters'); return; }
+      if(!document.getElementById('staffTerms').checked){ toast('Please agree to the Terms and the Privacy Policy first'); return; }
       const { data, error } = await sb.auth.signUp({ email, password });
       if(error){ toast(error.message); return; }
-      if(!data.session){ toast('Account created. Check your email to confirm it, then sign in.'); return; }
+      recordAcceptance();
+      if(!data.session){ wrap.replaceChildren(renderVerifyEmail(email, ()=>render())); return; }
       toast('Account created');
       await afterSignIn(data.session);
     };
   },0);
   return wrap;
+}
+
+/** Shown after sign-up when the project requires the email address to be confirmed first. */
+function renderVerifyEmail(email, back){
+  const card = document.createElement('div'); card.className = 'adminlock card'; card.id = 'verifyCard';
+  card.innerHTML = `<h2 style="justify-content:center;"><span class="htitle">Check your email</span></h2>
+    <p>We sent a confirmation link to <b>${esc(email)}</b>. Open it to confirm your address, then come back and sign in.</p>
+    <p class="muted">Nothing there? Look in your spam folder, or send it again.</p>
+    <div class="row"><button class="btn" id="resendBtn">Send it again</button><button class="btn secondary" id="verifyBack">Back to sign in</button></div>`;
+  card.querySelector('#resendBtn').onclick = async e=>{
+    e.target.disabled = true;
+    const { error } = await sb.auth.resend({ type:'signup', email });
+    toast(error ? error.message : 'Sent. It can take a minute to arrive.');
+    setTimeout(()=>{ e.target.disabled = false; }, 30000); // not too often
+  };
+  card.querySelector('#verifyBack').onclick = back;
+  return card;
 }
 
 function renderNoRole(){

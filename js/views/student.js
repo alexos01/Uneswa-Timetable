@@ -15,6 +15,8 @@ import { KIND_LABEL, LEVELS, OTHER_GROUPS, facultyChoices, isGroup, kindOf, leve
 import { esc, toast } from '../util.js';
 import { renderStudyPlan } from './study-plan.js';
 import { renderPlanner } from './planner.js';
+import { renderLanding } from './landing.js';
+import { termsLabel, recordAcceptance } from '../lib/legal.js';
 import { renderToday } from './today.js';
 import { renderTasks } from './tasks.js';
 import { colorsFor } from '../lib/subjects.js';
@@ -107,7 +109,9 @@ function renderPasswordGate(){
       : `${intro}<input type="hidden" id="gateId" autocomplete="username" value="${esc(step.id)}">
         ${step.status === 'new' ? '<div class="field"><label for="gateName">Your name</label><input id="gateName" autocomplete="name" placeholder="e.g. Nomvula Dlamini"></div>' : ''}
         <div class="field"><label for="gatePass">${choosing ? 'Choose a password' : 'Password'}</label><input id="gatePass" type="password" autocomplete="${choosing ? 'new-password' : 'current-password'}"></div>
-        ${choosing ? '<div class="field"><label for="gatePass2">Type it again</label><input id="gatePass2" type="password" autocomplete="new-password"></div>' : ''}`}
+        ${choosing ? '<div class="field"><label for="gatePass2">Type it again</label><input id="gatePass2" type="password" autocomplete="new-password"></div>' : ''}
+        <label class="showpass"><input type="checkbox" id="gateShow"> Show password</label>
+        ${choosing ? termsLabel('gateTerms') : ''}`}
     <div id="gateError" class="warnbox" hidden></div>
     <button class="btn terracotta" id="gateGo" type="submit" style="width:100%;">${!step ? 'Continue' : step.status === 'password' ? 'Sign in' : step.status === 'new' ? 'Create my timetable' : 'Set password'}</button>
     ${step ? `<div class="row" style="justify-content:space-between;margin-top:10px;"><button class="btn small secondary" type="button" id="gateBack">Use another number</button>
@@ -119,6 +123,7 @@ function renderPasswordGate(){
     const btn = q('#gateGo');
     const fail = msg=>{ const e = q('#gateError'); e.textContent = msg; e.hidden = false; btn.disabled = false; };
     q('#gateBack')?.addEventListener('click', ()=>{ gateStep = null; render(); });
+    q('#gateShow')?.addEventListener('change', e=>{ for(const id of ['#gatePass', '#gatePass2']){ const f = q(id); if(f) f.type = e.target.checked ? 'text' : 'password'; } });
     (q('#gatePass') || q('#gateId'))?.focus();
     q('#gateForm').onsubmit = async e=>{
       e.preventDefault();
@@ -143,9 +148,11 @@ function renderPasswordGate(){
       const pass = q('#gatePass').value;
       if(pass.length < MIN_PASSWORD) return fail(`Passwords need at least ${MIN_PASSWORD} characters.`);
       if(choosing && pass !== q('#gatePass2').value) return fail("The two passwords don't match.");
+      if(choosing && !q('#gateTerms').checked) return fail('Please agree to the Terms and the Privacy Policy to create your account.');
       try{
         const r = await studentSignIn(step.id, pass, { name: q('#gateName')?.value.trim() || null, campus: step.campus });
         if(r.error) return fail(signInError(r));
+        if(choosing) recordAcceptance();
         await enterTimetable(r.student);
       }catch(err){
         if(isNetworkError(err)){ goneOffline(); return fail("You're offline. Connect to the internet to sign in."); }
@@ -204,7 +211,7 @@ export function renderStudentGate(){
 export function renderStudent(){
   const wrap = document.createElement('div');
   const student = state.currentStudent;
-  if(!student){ wrap.appendChild(renderStudentGate()); return wrap; }
+  if(!student){ wrap.appendChild(renderLanding(renderStudentGate())); return wrap; }
 
   if(state.resetNotice){
     const n=document.createElement('div'); n.className='notice';

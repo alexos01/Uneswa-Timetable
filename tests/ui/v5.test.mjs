@@ -14,6 +14,7 @@ async function studentSignIn(page){
   await page.waitForSelector('#gatePass, #facSel');
   if(await page.locator('#gatePass').count()){ // after migration 004 a new student chooses a password
     await page.fill('#gateName', 'Test Student'); await page.fill('#gatePass', 'secret1'); await page.fill('#gatePass2', 'secret1');
+    await page.check('#gateTerms');
     await page.click('#gateGo');
   }
   await page.waitForSelector('#facSel');
@@ -284,5 +285,75 @@ test('subjects get their own colour in the timetable', async ()=>{
   const colours = await page.$$eval('.cell-mod', els=>Object.fromEntries(els.map(e=>[e.querySelector('b').textContent, e.style.background])));
   assert.notEqual(colours.CSC111, colours.CSC211);
   assert.ok(colours.CSC111 && colours.CSC211);
+  assert.deepEqual(errors, []);
+});
+
+// Welcome page, terms, verification, installability.
+test('welcome page: photos, sections and the sign-in form together; a failed photo hides itself', async ()=>{
+  const { page, errors } = await openApp(browser, server.url, v5Seed());
+  assert.match(await page.textContent('.herotitle'), /classes, exams and study time/);
+  assert.equal(await page.locator('#herogate #gateForm').count(), 1, 'the sign-in form sits inside the header');
+  assert.deepEqual(await page.$$eval('.lsection h2', h=>h.map(x=>x.textContent)), ['What you get', 'For every kind of student', 'How it works', 'Questions']);
+  assert.equal(await page.locator('.featuregrid .feature').count(), 6);
+  const srcs = await page.$$eval('.landing img', i=>i.map(x=>x.src));
+  assert.ok(srcs.length >= 5 && srcs.every(s=>s.startsWith('https://www.uneswa.ac.sz/wp-content/uploads/')), String(srcs));
+  await page.waitForFunction(()=>[...document.querySelectorAll('.landing img')].every(i=>i.hidden), null, { timeout:5000 }); // no network in tests
+  assert.match(await page.textContent('#footer'), /Terms/);
+  assert.deepEqual(errors, []);
+});
+
+test('creating a student account needs the terms to be accepted; show password works', async ()=>{
+  const { page, errors } = await openApp(browser, server.url, v5Seed());
+  await page.fill('#gateId', '202100555'); await page.click('#gateGo'); await page.waitForSelector('#gatePass');
+  await page.fill('#gateName', 'New One'); await page.fill('#gatePass', 'secret1'); await page.fill('#gatePass2', 'secret1');
+  await page.check('#gateShow');
+  assert.equal(await page.getAttribute('#gatePass', 'type'), 'text');
+  await page.click('#gateGo');
+  assert.match(await page.textContent('#gateError'), /agree to the Terms/);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('uneswa_terms')), null);
+  const links = await page.$$eval('.termsrow a', a=>a.map(x=>x.getAttribute('href')));
+  assert.deepEqual(links, ['terms.html', 'privacy.html']);
+  await page.check('#gateTerms'); await page.click('#gateGo');
+  await page.waitForSelector('#facSel');
+  assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('uneswa_terms'))).version.length, 10);
+  assert.deepEqual(errors, []);
+});
+
+test('staff sign-up: terms first, then a check-your-email screen with resend; forgot password', async ()=>{
+  const seed = v5Seed(); seed.confirmEmail = true;
+  const { page, errors } = await openApp(browser, server.url, seed);
+  await page.click('#tab-staff');
+  await page.fill('#adminEmail', 'newstaff@test.local'); await page.fill('#adminPass', 'longenough1');
+  await page.click('#signUpBtn');
+  assert.match(await page.textContent('#toast'), /agree to the Terms/);
+  await page.check('#staffTerms'); await page.click('#signUpBtn');
+  await page.waitForSelector('#verifyCard');
+  assert.match(await page.textContent('#verifyCard'), /newstaff@test\.local/);
+  await page.click('#resendBtn');
+  await page.waitForFunction(()=>window.__FAKE_LOG__.some(l=>l.resend === 'newstaff@test.local'));
+  await page.click('#verifyBack'); await page.waitForSelector('#forgotBtn');
+  await page.fill('#adminEmail', 'newstaff@test.local'); await page.click('#forgotBtn');
+  await page.waitForFunction(()=>window.__FAKE_LOG__.some(l=>l.reset === 'newstaff@test.local'));
+  assert.deepEqual(errors, []);
+});
+
+test('the terms and privacy pages open and link to each other', async ()=>{
+  const { page, errors } = await openApp(browser, server.url, v5Seed());
+  for(const [file, heading] of [['terms.html', 'Terms and Conditions'], ['privacy.html', 'Privacy Policy']]){
+    await page.goto(server.url + file);
+    assert.equal(await page.textContent('.legal h2'), heading);
+    assert.ok(await page.locator('a[href="./"]').count() >= 1);
+  }
+  assert.match(await page.textContent('.legal'), /Supabase/);
+  assert.deepEqual(errors, []);
+});
+
+test('an installed-app shortcut opens the agenda', async ()=>{
+  const { page, errors } = await openApp(browser, server.url + '?view=agenda&source=shortcut', v5Seed());
+  await studentSignIn(page);
+  await page.selectOption('#facSel', 'fac-sci'); await page.selectOption('#progSel', 'prog-bsc-cs');
+  await page.locator('#modList .modrow', { hasText:'CSC111' }).locator('input').check();
+  await page.waitForSelector('[data-mode=agenda]');
+  assert.equal(await page.getAttribute('[data-mode=agenda]', 'aria-selected'), 'true');
   assert.deepEqual(errors, []);
 });

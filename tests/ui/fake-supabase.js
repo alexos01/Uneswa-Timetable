@@ -261,9 +261,13 @@
       },
       async signUp({ email, password }){
         if(users.find(x=>x.email===email)) return { data:{}, error:{ message:'User already registered' } };
-        const u = { id: uuid(), email, password }; users.push(u); setSession(u);
+        const u = { id: uuid(), email, password }; users.push(u);
+        if(seed.confirmEmail) return { data:{ user:{ id:u.id, email }, session:null }, error:null }; // the project asks for the email to be confirmed first
+        setSession(u);
         return { data:{ user:{ id:u.id, email }, session }, error:null };
       },
+      async resend({ email }){ window.__FAKE_LOG__.push({ resend:email }); return { data:{}, error:null }; },
+      async resetPasswordForEmail(email){ window.__FAKE_LOG__.push({ reset:email }); return { data:{}, error:null }; },
       async signOut(){ setSession(null); return { error:null }; },
       onAuthStateChange(cb){ authListeners.push(cb); return { data:{ subscription:{ unsubscribe(){} } } }; },
     },
