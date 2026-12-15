@@ -4,6 +4,12 @@ import { signOutStudent } from './student-session.js';
 import { signOut } from './staff.js';
 import { showConsent } from './consent.js';
 import { roleLabel } from '../lib/workspaces.js';
+import { THEMES, THEME_KEY, cleanTheme } from '../lib/theme.js';
+import { rotationOf } from '../lib/extras.js';
+import { isoOf, mondayOf } from '../lib/weekview.js';
+import { renderMoodleCard } from './moodle.js';
+import { saveExtras } from './extras.js';
+import { weekLetter } from '../lib/rotation.js';
 import { isNative, requestNotificationPermission } from '../platform.js';
 import { pushAvailable } from '../push.js';
 import { render } from '../render.js';
@@ -15,6 +21,7 @@ import { MAX_MINUTES_BEFORE, MINUTES_SHORTCUTS, MIN_MINUTES_BEFORE, parseMinutes
 /* Settings: account and campus, reminders, how the timetable opens, install and offline,
    help, and the legal pages. */
 export const VIEW_KEY = 'uneswa_view';
+const currentTheme = ()=>{ try{ return cleanTheme(localStorage.getItem(THEME_KEY)); }catch{ return 'auto'; } };
 export const savedView = ()=>{ try{ return localStorage.getItem(VIEW_KEY) || ''; }catch{ return ''; } };
 
 function reminderHelp(){
@@ -27,6 +34,8 @@ const savedOn = at=>at ? new Date(at).toLocaleString('en-GB', { day:'numeric', m
 export function renderSettings(student, { exportPdf, exportCalendar } = {}){
   const wrap = document.createElement('div'); wrap.className = 'settings';
   const section = (id, title, html)=>`<section class="card" id="set-${id}"><h2><span class="htitle">${title}</span></h2>${html}</section>`;
+  const rot = state.caps.v7 ? rotationOf(student) : null;
+  const thisLetter = rot ? weekLetter(isoOf(new Date()), rot.anchor, rot.anchorLetter) : 'A';
   const installBtn = document.getElementById('installBtn');
   const canInstall = installBtn && !installBtn.hidden;
   const mailto = `mailto:${CONTACT.email}?subject=${encodeURIComponent('Delete my UNESWA Timetable data')}&body=${encodeURIComponent(`Please delete the timetable record for student number ${student.id}.`)}`;
@@ -51,14 +60,23 @@ export function renderSettings(student, { exportPdf, exportCalendar } = {}){
           <div class="row minsrow"><input id="notifMins" type="number" inputmode="numeric" min="${MIN_MINUTES_BEFORE}" max="${MAX_MINUTES_BEFORE}" step="1" value="${state.notif.minutesBefore}"> <span class="muted">minutes</span></div>
           <div class="row minsrow" style="margin-top:6px;">${MINUTES_SHORTCUTS.map(m=>`<button class="btn small secondary" data-mins="${m}">${m}</button>`).join('')}</div></div>
         <div class="muted">${esc(reminderHelp())}</div>`)}
+      ${section('appearance', 'Appearance', `
+        <div class="field"><label for="themeSel">Colour theme</label>
+          <select id="themeSel">${THEMES.map(t=>`<option value="${t.id}" ${currentTheme() === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>
+        <div class="muted">Dark is easier on the eyes for late-night study.</div>`)}
       ${section('timetable', 'Timetable', `
         <div class="field"><label for="defView">Open my timetable as</label>
           <select id="defView"><option value="">Automatic (day on a phone, week on a computer)</option>
             ${[['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['agenda', 'Agenda']].map(([v, l])=>`<option value="${v}" ${savedView() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="row"><button class="btn secondary" id="setCal">Add to calendar</button><button class="btn secondary" id="setPdf">Export PDF</button></div>
         <div class="muted" style="margin-top:6px;">Both include your classes and exams.</div>`)}
+      ${state.caps.v7 ? section('rotation', 'Rotating weeks', `
+        <label class="row" style="font-size:14px;"><input type="checkbox" id="rotOn" ${rot.on ? 'checked' : ''}> My timetable has a week A and a week B</label>
+        ${rot.on ? `<div class="field" style="margin-top:10px;"><label for="rotNow">This week is</label><select id="rotNow"><option value="A" ${thisLetter === 'A' ? 'selected' : ''}>Week A</option><option value="B" ${thisLetter === 'B' ? 'selected' : ''}>Week B</option></select></div>
+          <div class="muted">Then open <b>Modules</b> and set each class to week A, week B or every week.</div>` : '<div class="muted" style="margin-top:6px;">Turn this on if some of your classes only meet every second week.</div>'}`) : ''}
     </div>
     <div>
+      ${state.caps.v7 ? '<div id="moodleSlot"></div>' : ''}
       ${section('device', 'This device', `
         <div class="kv"><span>Connection</span><b>${state.offline ? 'Offline' : 'Online'}</b></div>
         <div class="kv"><span>Timetable last updated</span><b>${esc(savedOn(state.loadedAt))}</b></div>
@@ -76,6 +94,17 @@ export function renderSettings(student, { exportPdf, exportCalendar } = {}){
     </div></div>`;
 
   const q = s=>wrap.querySelector(s);
+  q('#moodleSlot')?.replaceWith(renderMoodleCard(student));
+  q('#themeSel').onchange = e=>{
+    const v = cleanTheme(e.target.value);
+    try{ v === 'auto' ? localStorage.removeItem(THEME_KEY) : localStorage.setItem(THEME_KEY, v); }catch{}
+    window.__applyTheme?.();
+  };
+  q('#rotOn')?.addEventListener('change', e=>{
+    const next = e.target.checked ? { ...rot, on:true, anchor:rot.anchor || isoOf(mondayOf(new Date())), anchorLetter:rot.anchor ? rot.anchorLetter : 'A' } : { ...rot, on:false };
+    saveExtras(student, { rotation:next });
+  });
+  q('#rotNow')?.addEventListener('change', e=>{ saveExtras(student, { rotation:{ ...rot, anchor:isoOf(mondayOf(new Date())), anchorLetter:e.target.value } }); });
   const csel = q('#studentCampusSel');
   if(csel) csel.onchange = async e=>{
     if(!confirm('Switching campus starts a new module list for that campus. Continue?')){ e.target.value = state.campusId; return; }

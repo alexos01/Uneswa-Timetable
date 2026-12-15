@@ -3,6 +3,7 @@ export const PAGES = [
   { id:'home',     label:'Timetable' },
   { id:'modules',  label:'Modules' },
   { id:'tasks',    label:'Tasks', needs:'v5' },
+  { id:'progress', label:'Progress', needs:'v7' },
   { id:'exams',    label:'Exams' },
   { id:'settings', label:'Settings' },
 ];

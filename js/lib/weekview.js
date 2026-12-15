@@ -1,3 +1,4 @@
+import { meetsOn } from './rotation.js';
 // The weekly timetable as events on a time axis: classes, study blocks and exams.
 // Pure helpers, unit tested. Times are minutes from midnight; days are weekday names.
 import { WEEKDAYS } from './modules.js';
@@ -42,11 +43,12 @@ export function examsFor(exams, modules){
  * Everything to draw for one week. `layers` switches classes / study / exams on or off.
  * Study blocks repeat every week; exams appear only in the week that holds their date.
  */
-export function buildEvents({ classes = [], plan = [], exams = [], monday, layers = { classes:true, study:true, exams:true } }){
+export function buildEvents({ classes = [], plan = [], exams = [], external = [], rotation = null, monday, layers = { classes:true, study:true, exams:true, moodle:true } }){
   const days = weekDays(monday), byIso = Object.fromEntries(days.map(d=>[d.iso, d.name]));
   const out = [];
   if(layers.classes) for(const c of classes){
     const start = toMin(c.start_time); if(start == null || !WEEKDAYS.includes(c.day)) continue;
+    if(rotation?.on && !meetsOn(c.id, rotation, days.find(d=>d.name === c.day).iso)) continue; // a week A or week B class in the other week
     const end = toMin(c.end_time);
     out.push({ kind:'class', id:c.id, day:c.day, start, end: end != null && end > start ? end : start + DEFAULT_CLASS_MIN, title:c.code, sub:c.venue || 'TBC', extra:c.lecturer || '' });
   }
@@ -60,6 +62,12 @@ export function buildEvents({ classes = [], plan = [], exams = [], monday, layer
     if(!day || start == null) continue;
     const end = toMin(e.end_time);
     out.push({ kind:'exam', id:e.id, day, start, end: end != null && end > start ? end : start + DEFAULT_EXAM_MIN, title:e.code, sub:e.venue || 'Venue TBC', extra:'' });
+  }
+  if(layers.moodle !== false) for(const m of external){
+    const day = byIso[m.date], start = toMin(m.start);
+    if(!day || start == null) continue;
+    const end = toMin(m.end);
+    out.push({ kind:'moodle', id:m.id, day, start, end: end != null && end > start ? end : start + DEFAULT_CLASS_MIN, title:m.title, sub:m.code || 'Moodle', extra:'' });
   }
   return out;
 }

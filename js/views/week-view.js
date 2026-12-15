@@ -10,24 +10,24 @@ import { esc, toast } from '../util.js';
    time axis, one week at a time. Study blocks can be dragged to another day or time,
    stretched by their bottom edge, and edited with a note. Click an empty spot to add one. */
 const PX = 1; // pixels per minute
-const LAYER_LABEL = { classes:'Classes', study:'Study plan', exams:'Exams' };
-const KIND_CLASS = { class:'cell-mod', study:'cell-study', exam:'cell-exam' };
+const LAYER_LABEL = { classes:'Classes', study:'Study plan', exams:'Exams', moodle:'Moodle' };
+const KIND_CLASS = { class:'cell-mod', study:'cell-study', exam:'cell-exam', moodle:'cell-moodle' };
 
-export function renderWeekView({ student, classes, exams, tasks = [], studyEnabled, mode = 'week', colors = new Map() }){
+export function renderWeekView({ student, classes, exams, tasks = [], external = [], rotation = null, studyEnabled, mode = 'week', colors = new Map() }){
   const wrap = document.createElement('div'); wrap.className = 'weekview';
   if(!state.weekMonday) state.weekMonday = isoOf(mondayOf(new Date()));
   const dayMode = mode === 'day';
   if(dayMode && !state.dayIso) state.dayIso = isoOf(new Date());
-  const layerKeys = studyEnabled ? ['classes', 'study', 'exams'] : ['classes', 'exams'];
+  const layerKeys = [...(studyEnabled ? ['classes', 'study', 'exams'] : ['classes', 'exams']), ...(external.length ? ['moodle'] : [])];
   const plan = ()=>student.study_plan || [];
   const monday = ()=>dayMode ? mondayOf(dateOf(state.dayIso)) : dateOf(state.weekMonday);
 
   function draw(){
     const mon = monday();
-    const layers = { classes:true, study:studyEnabled, exams:true, ...state.weekLayers };
+    const layers = { classes:true, study:studyEnabled, exams:true, moodle:true, ...state.weekLayers };
     if(!studyEnabled) layers.study = false;
-    const all = buildEvents({ classes, plan:plan(), exams, monday:mon });
-    const shown = buildEvents({ classes, plan:plan(), exams, monday:mon, layers });
+    const all = buildEvents({ classes, plan:plan(), exams, external, rotation, monday:mon });
+    const shown = buildEvents({ classes, plan:plan(), exams, external, rotation, monday:mon, layers });
     const clash = clashingIds(all);
     const days = weekDays(mon).filter((d, i)=>dayMode ? d.iso === state.dayIso : (i < 5 || all.some(e=>e.day === d.name)));
     const range = timeRange(shown, { min:7*60, max:(studyEnabled ? 19 : 18)*60 });
@@ -82,6 +82,7 @@ export function renderWeekView({ student, classes, exams, tasks = [], studyEnabl
     if(e.kind === 'class'){ const c = colors.get(e.title); if(c){ el.style.background = c.bg; el.style.borderColor = c.line; el.style.borderLeft = `4px solid ${c.line}`; } }
     if(e.kind === 'class') el.innerHTML = `<b>${esc(e.title)}</b>${esc(times)} · ${esc(e.sub)}${e.extra ? `<br><span class="muted">${esc(e.extra)}</span>` : ''}`;
     else if(e.kind === 'exam') el.innerHTML = `<b>${esc(e.title)} exam</b>${esc(times)}<br>${esc(e.sub)}`;
+    else if(e.kind === 'moodle') el.innerHTML = `<b>${esc(e.title)}</b>${esc(times)}<br><span class="muted">Moodle · ${esc(e.sub)}</span>`;
     else {
       el.dataset.id = e.id; el.tabIndex = 0; el.setAttribute('role', 'button');
       el.setAttribute('aria-label', `Study block ${e.title}, ${e.day} ${times}. Enter to edit, arrow keys to move.`);

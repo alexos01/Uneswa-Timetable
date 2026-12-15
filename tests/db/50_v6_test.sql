@@ -12,7 +12,7 @@ insert into auth.users (id, email) values
 \set wannabe '''00000000-0000-0000-0000-000000000022'''
 \set super   '''00000000-0000-0000-0000-00000000000a'''
 
-select public.t_expect('schema version is 6', null, $q$select 1 where public.app_schema_version() = 6$q$, 'rows:1');
+select public.t_expect('schema version is 6 or later', null, $q$select 1 where public.app_schema_version() >= 6$q$, 'rows:1');
 
 select public.t_expect('signed out cannot ask for a role', null, $q$select public.request_role('class_rep', 'kwaluseni')$q$, 'error:42501');
 select public.t_expect('a person asks to be a class rep', :newrep, $q$select public.request_role('class_rep', 'kwaluseni', 'New Rep', '202100555', 'BSc Computer Science year 2')$q$, 'rows:1');

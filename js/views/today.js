@@ -7,15 +7,15 @@ import { formatDay } from '../lib/notices.js';
 import { taskChip, todayIso, toggleTask } from './tasks.js';
 
 /* Today: what is on now, what is due soon and how far away the next exam is. */
-export function renderToday({ student, classes, exams, tasks, plan, colors, tasksEnabled }){
+export function renderToday({ student, classes, exams, tasks, plan, external = [], rotation = null, colors, tasksEnabled }){
   const card = document.createElement('section'); card.className = 'todaycard'; card.setAttribute('aria-label', 'Today');
   const now = new Date(), iso = todayIso(), nowMin = now.getHours() * 60 + now.getMinutes();
-  const events = eventsOnDate({ classes, plan, exams, tasks, iso, layers:{ tasks:false } });
+  const events = eventsOnDate({ classes, plan, exams, tasks, external, rotation, iso, layers:{ tasks:false } });
   const nextIdx = events.findIndex(e=>e.start > nowMin);
   const schedule = events.map((e, i)=>{
     const live = e.start <= nowMin && nowMin < e.end, next = i === nextIdx && !events.some(x=>x.start <= nowMin && nowMin < x.end);
     const c = e.kind === 'class' || e.kind === 'exam' ? colorOf(colors, e.code) : null;
-    const line = e.kind === 'exam' ? '#C1552E' : e.kind === 'study' ? '#6E9C7B' : c.line;
+    const line = e.kind === 'exam' ? '#C1552E' : e.kind === 'study' ? '#6E9C7B' : e.kind === 'moodle' ? '#F98012' : c.line;
     return `<div class="tcrow${live ? ' live' : ''}" style="border-left-color:${line}"><span class="tctime">${fmt(e.start)}<br><span class="muted">${fmt(e.end)}</span></span>
       <span><b>${esc(e.title)}${e.kind === 'exam' ? ' exam' : ''}</b>${live ? ' <span class="tag now">Now</span>' : next ? ' <span class="tag">Next</span>' : ''}
       <br><span class="muted">${esc(e.sub)}</span></span></div>`;

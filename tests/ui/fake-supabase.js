@@ -67,7 +67,7 @@
       const sess = sessions().find(x=>x.token===args.p_token);
       if(!sess || sess.student_id !== args.p_student.id) return { data:{ error:'signed_out' }, error:null };
       const row = ctx.tables.students.find(r=>r.id===sess.student_id);
-      for(const k of ['name','campus_id','module_ids','semester_version','history','study_plan','tasks','updated_at']) if(k in args.p_student) row[k] = clone(args.p_student[k]);
+      for(const k of ['name','campus_id','module_ids','semester_version','history','study_plan','tasks','extras','updated_at']) if(k in args.p_student) row[k] = clone(args.p_student[k]);
       emit('students', 'UPDATE', row);
       return { data:{ student: clone(row) }, error:null };
     },
@@ -272,6 +272,17 @@
       return ch;
     },
     removeChannel(){},
+
+    functions: {
+      async invoke(name, { body } = {}){
+        window.__FAKE_LOG__.push({ fn:name, body });
+        if(name === 'moodle-calendar'){
+          if(seed.moodleError) return { data:null, error:{ message:seed.moodleError } };
+          return { data:{ ics: seed.moodleIcs }, error:null };
+        }
+        return { data:null, error:{ message:'Function not found (404)' } };
+      },
+    },
 
     auth: {
       async getSession(){ return { data:{ session }, error:null }; },

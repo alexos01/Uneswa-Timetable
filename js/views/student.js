@@ -20,6 +20,11 @@ import { renderLanding } from './landing.js';
 import { termsLabel, recordAcceptance } from '../lib/legal.js';
 import { renderToday } from './today.js';
 import { renderTasks } from './tasks.js';
+import { moodleOf, rotationOf } from '../lib/extras.js';
+import { autoSync, renderMoodlePrompt } from './moodle.js';
+import { renderFocus, renderGrades } from './progress.js';
+import { setPattern } from '../lib/rotation.js';
+import { saveExtras } from './extras.js';
 import { currentPage, goToPage, renderSubnav } from './subnav.js';
 import { renderSettings } from './settings.js';
 import { colorsFor } from '../lib/subjects.js';
@@ -308,7 +313,7 @@ export function renderStudent(){
   wrap.appendChild(who);
   wrap.appendChild(renderSubnav(pageId, student));
   const body = document.createElement('div'); body.className = 'pagebody page-' + pageId; body.id = 'page-' + pageId;
-  body.appendChild(({ home:homePage, modules:modulesPage, tasks:tasksPage, exams:examsPage, settings:settingsPage })[pageId](student));
+  body.appendChild(({ home:homePage, modules:modulesPage, tasks:tasksPage, progress:progressPage, exams:examsPage, settings:settingsPage })[pageId](student));
   wrap.appendChild(body);
   return wrap;
 }
@@ -332,11 +337,13 @@ function homePage(student){
       <p style="margin:10px 0 0;"><button class="btn small" id="goModules">Pick my modules</button></p>`;
   }
   page.appendChild(banner);
+  const mp = renderMoodlePrompt(student); if(mp) page.appendChild(mp);
+  setTimeout(()=>autoSync(student), 0);
   page.querySelector('#goModules')?.addEventListener('click', ()=>goToPage('modules'));
   {
     const mods = mySessions(student), colors = colorsFor(mods.map(m=>m.code));
     if(mods.length || myExams(student).length || (state.caps.v5 && (student.tasks || []).length)){
-      page.appendChild(renderToday({ student, classes:mods, exams:myExams(student), tasks:state.caps.v5 ? (student.tasks || []) : [], plan:student.study_plan || [], colors, tasksEnabled:state.caps.v5 }));
+      page.appendChild(renderToday({ student, classes:mods, exams:myExams(student), tasks:state.caps.v5 ? (student.tasks || []) : [], plan:student.study_plan || [], external:state.caps.v7 ? moodleOf(student).events : [], rotation:state.caps.v7 ? rotationOf(student) : null, colors, tasksEnabled:state.caps.v5 }));
     }
   }
 
@@ -447,6 +454,19 @@ function tasksPage(student){
   return page;
 }
 
+/* Progress: the focus timer and the grades book. */
+function progressPage(student){
+  const page = document.createElement('div');
+  const mods = mySessions(student), codes = [...new Set(mods.map(m=>m.code))].sort(), colors = colorsFor(codes);
+  const grid2 = document.createElement('div'); grid2.className = 'grid2 even';
+  const left = document.createElement('div'), right = document.createElement('div');
+  left.appendChild(renderFocus(student, { colors, codes }));
+  right.appendChild(renderGrades(student, { colors, codes }));
+  grid2.append(left, right);
+  page.appendChild(grid2);
+  return page;
+}
+
 /* Exams: the student's own exams, a way to see them on the week grid, and the official PDFs. */
 function examsPage(student){
   const page = document.createElement('div');
@@ -551,6 +571,7 @@ export function renderSearchList(student, q){
 
 export function renderMyCourses(student){
   const card=document.createElement('div'); card.className='card';
+  const rotOf = ()=>rotationOf(student);
   const mods = mySessions(student);
   const uniqueCodes = new Set(mods.map(m=>m.code));
   card.innerHTML = `<h2><span class="htitle">My registered courses</span>${uniqueCodes.size ? ` <span class="pill">${uniqueCodes.size} module${uniqueCodes.size!==1?'s':''}</span>` : ''}</h2>`;
@@ -567,6 +588,13 @@ export function renderMyCourses(student){
     g.innerHTML = `<div class="cgtitle">${esc(progName(pid))}</div>
       <div class="cgfac">${esc(isGroup(state.programmes.find(p=>p.id===pid)) ? KIND_LABEL[kindOf(state.programmes.find(p=>p.id===pid))] : facName(state.programmes.find(p=>p.id===pid)?.faculty_id))}</div>
       <div>${chips}</div>`;
+    const rot = state.caps.v7 ? rotationOf(student) : null;
+    if(rot?.on){
+      // Rotating weeks: say which sessions meet in week A, week B or every week.
+      g.insertAdjacentHTML('beforeend', `<div class="rotlist">${byProg[pid].map(s=>`<label class="rotrow"><span><b>${esc(s.code)}</b> ${esc(s.day)} ${esc(s.start_time || '')}</span>
+        <select data-pattern="${esc(s.id)}" aria-label="Weeks for ${esc(s.code)} ${esc(s.day)}"><option value="">Every week</option><option value="A" ${rot.pattern[s.id] === 'A' ? 'selected' : ''}>Week A only</option><option value="B" ${rot.pattern[s.id] === 'B' ? 'selected' : ''}>Week B only</option></select></label>`).join('')}</div>`);
+      g.querySelectorAll('[data-pattern]').forEach(sel=>{ sel.onchange = ()=>saveExtras(student, { rotation:setPattern(rotOf(), sel.dataset.pattern, sel.value) }); });
+    }
     card.appendChild(g);
   });
   return card;
@@ -578,7 +606,7 @@ export function renderWeekGrid(student){
   card.innerHTML = `<h2><span class="htitle">Weekly timetable</span>${mods.length ? ' <span class="row"><button class="btn small secondary" id="exportIcsBtn">Add to calendar</button><button class="btn small terracotta" id="exportPdfBtn">Export PDF</button></span>' : ''}</h2>`;
   if(mods.length===0){ card.appendChild(Object.assign(document.createElement('div'),{className:'empty-state',textContent:'Your week fills in as you add modules.'})); return card; }
   const colors = colorsFor(mods.map(m=>m.code));
-  card.appendChild(renderPlanner({ student, classes:mods, exams:myExams(student), tasks:state.caps.v5 ? (student.tasks || []) : [], studyEnabled:state.caps.v5, colors }));
+  card.appendChild(renderPlanner({ student, classes:mods, exams:myExams(student), tasks:state.caps.v5 ? (student.tasks || []) : [], studyEnabled:state.caps.v5, external:state.caps.v7 ? moodleOf(student).events : [], rotation:state.caps.v7 ? rotationOf(student) : null, colors }));
   setTimeout(()=>{
     document.getElementById('exportPdfBtn').onclick = ()=>exportPdf(student);
     document.getElementById('exportIcsBtn').onclick = ()=>exportCalendar(student);

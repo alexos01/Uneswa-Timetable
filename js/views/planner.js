@@ -12,10 +12,10 @@ import { savedView } from './settings.js';
 /* The timetable in four views, like a diary: Day, Week, Month and Agenda. */
 const MODES = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['agenda', 'Agenda']];
 
-export function renderPlanner({ student, classes, exams, tasks, studyEnabled, colors }){
+export function renderPlanner({ student, classes, exams, tasks, external = [], rotation = null, studyEnabled, colors }){
   const wrap = document.createElement('div'); wrap.className = 'planner';
   if(!state.viewMode) state.viewMode = savedView() || (window.matchMedia?.('(max-width:700px)').matches ? 'day' : 'week');
-  const data = ()=>({ classes, plan:student.study_plan || [], exams, tasks });
+  const data = ()=>({ classes, plan:student.study_plan || [], exams, tasks, external, rotation });
 
   function draw(){
     wrap.innerHTML = `<div class="viewtabs" role="tablist" aria-label="Timetable view">${MODES.map(([id, label])=>
@@ -28,7 +28,7 @@ export function renderPlanner({ student, classes, exams, tasks, studyEnabled, co
       };
     });
     const body = wrap.querySelector('.viewbody');
-    if(state.viewMode === 'day' || state.viewMode === 'week') body.appendChild(renderWeekView({ student, classes, exams, tasks, studyEnabled, mode:state.viewMode, colors }));
+    if(state.viewMode === 'day' || state.viewMode === 'week') body.appendChild(renderWeekView({ student, classes, exams, tasks, external, rotation, studyEnabled, mode:state.viewMode, colors }));
     else if(state.viewMode === 'month') body.appendChild(monthView());
     else body.appendChild(agendaView());
   }
@@ -59,7 +59,7 @@ export function renderPlanner({ student, classes, exams, tasks, studyEnabled, co
     const days = agendaFrom(data(), today, span);
     el.innerHTML = (days.map(d=>`<div class="agday"><div class="aghead">${d.iso === today ? 'Today <span class="muted">' + esc(formatDay(d.iso)) + '</span>' : esc(formatDay(d.iso))}</div>
       ${d.events.map(e=>{
-        const c = e.kind === 'exam' ? { line:'#C1552E' } : e.kind === 'study' ? { line:'#6E9C7B' } : e.kind === 'task' ? { line:'#1F3D2E' } : colorOf(colors, e.code);
+        const c = e.kind === 'exam' ? { line:'#C1552E' } : e.kind === 'study' ? { line:'#6E9C7B' } : e.kind === 'task' ? { line:'#1F3D2E' } : e.kind === 'moodle' ? { line:'#F98012' } : colorOf(colors, e.code);
         const time = e.kind === 'task' ? (e.start != null ? fmt(e.start) : 'All day') : `${fmt(e.start)}–${fmt(e.end)}`;
         return `<div class="agrow ${e.kind}" style="border-left-color:${c.line}"><span class="agtime">${time}</span>
           <span class="agmain"><b>${esc(e.title)}${e.kind === 'exam' ? ' exam' : ''}</b>${e.kind === 'task' ? ` <span class="tag">${esc(dueLabel(e.task.due, today))}</span>` : ''}${e.sub && e.kind !== 'task' ? `<br><span class="muted">${esc(e.sub)}</span>` : ''}</span>

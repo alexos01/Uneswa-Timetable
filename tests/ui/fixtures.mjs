@@ -118,3 +118,11 @@ export function v6Seed(){
   s.tables.role_requests = [];
   return s;
 }
+
+/** After migration 007: grades, focus, Moodle events and rotating weeks. */
+export function v7Seed(){
+  const s = v6Seed();
+  s.schemaVersion = 7;
+  s.tables.students.forEach(x=>{ x.extras = x.extras || {}; });
+  return s;
+}

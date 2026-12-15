@@ -7,7 +7,7 @@
    their next visit, and fall back to the copy when the network is slow or gone.
    Add any new file under js/, css/, vendor/ or icons/ to APP_FILES:
    tests/unit/sw.test.mjs fails until you do. */
-const CACHE = 'uneswa-app-v3';
+const CACHE = 'uneswa-app-v4';
 const FONT_CACHE = 'uneswa-fonts-v1';
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -18,6 +18,7 @@ const APP_FILES = [
   'privacy.html',
   'cookies.html',
   'consent-fonts.js',
+  'theme-boot.js',
   'manifest.webmanifest',
   'css/app.css',
   'js/ai-import.js',
@@ -35,6 +36,16 @@ const APP_FILES = [
   'js/lib/workspaces.js',
   'js/lib/consent.js',
   'js/lib/feed.js',
+  'js/lib/extras.js',
+  'js/lib/focus.js',
+  'js/lib/grades.js',
+  'js/lib/ical.js',
+  'js/lib/moodle.js',
+  'js/lib/rotation.js',
+  'js/lib/theme.js',
+  'js/views/extras.js',
+  'js/views/moodle.js',
+  'js/views/progress.js',
   'js/lib/levels.js',
   'js/lib/pages.js',
   'js/lib/modules.js',

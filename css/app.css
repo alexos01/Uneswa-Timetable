@@ -369,10 +369,78 @@ table.weekgrid.dayview{min-width:0;}
 .nophoto{display:block;background:linear-gradient(135deg,var(--forest),#2c5a43 55%,var(--forest-deep));}
 @media (max-width:700px){
   .topbar{gap:10px;}
-  .topright{width:100%;justify-content:space-between;}
+  .topright{width:100%;justify-content:flex-end;}
+  .topright:has(.tabs[hidden]){width:auto;}
   .tabs{flex:1;overflow-x:auto;}
   .tabs button{flex:1;padding:7px 10px;white-space:nowrap;}
   .pagetitle{font-size:24px;}
   .consent{bottom:80px;left:10px;right:10px;}
   .consent:has(~ .nothing){bottom:10px;}
 }
+
+/* ---- Round 2: progress, focus, grades, steps, Moodle ---- */
+.statrow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0;}
+.statrow > div{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:center;}
+.statrow b{display:block;font-family:var(--font-display);font-size:22px;color:var(--forest-deep);line-height:1.2;}
+.statrow span{font-size:12px;color:var(--ink-soft);}
+.subhead{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);margin:14px 0 6px;}
+.fcrow{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:13.5px;}
+.fccode{flex:0 0 74px;font-weight:700;}
+.bar{flex:1;height:9px;border-radius:99px;background:var(--paper);overflow:hidden;border:1px solid var(--line);}
+.bar i{display:block;height:100%;border-radius:99px;}
+.trend{font-weight:700;font-size:13px;} .trend.up{color:#2F7A4A;} .trend.down{color:var(--terracotta);}
+.timerbox{text-align:center;padding:18px 10px;border-radius:16px;background:var(--forest);color:#fff;margin-bottom:6px;}
+.timerbox.rest{background:#2C6A8C;}
+.timerphase{font-size:13px;letter-spacing:.06em;text-transform:uppercase;opacity:.85;}
+.timerclock{font-family:var(--font-display);font-size:64px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;margin:4px 0 12px;}
+.timerbox .btn.secondary{background:transparent;color:#fff;border-color:rgba(255,255,255,.6);}
+.grrow{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);}
+.grrow > div{flex:1;min-width:0;}
+.grpct{font-family:var(--font-display);font-size:18px;color:var(--forest-deep);}
+.substeps{margin-top:6px;font-size:13px;}
+.substeps summary{cursor:pointer;color:var(--ink-soft);}
+.subrow{display:flex;align-items:center;gap:8px;padding:3px 0;}
+.subrow span{flex:1;}
+.moodleprompt{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px;border-left:5px solid #F98012;}
+.moodleprompt h3{margin:0;font-family:var(--font-display);}
+.cell-moodle{background:#FFE9D2;border:1px solid #F98012;color:#4A2A0A;}
+.steps{margin:8px 0 12px;padding-left:20px;font-size:13.5px;} .steps li{margin:4px 0;}
+.rotlist{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px;}
+.rotrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0;font-size:13px;}
+.rotrow select{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);}
+.agrow.moodle .agtime{color:#B95C00;}
+
+/* ---- Dark theme ---- */
+[data-theme=dark]{
+  color-scheme:dark;
+  --paper:#0E1713; --panel:#15231B; --line:#2B3C32; --ink:#E6EEE8; --ink-soft:#A3B5A9;
+  --forest:#2F6B4A; --forest-deep:#CFE6D8; --terracotta:#D2623B; --terracotta-soft:#3A2119;
+  --mustard:#E3B152; --mustard-soft:#3A2F12; --shadow:0 1px 2px rgba(0,0,0,.45);
+}
+[data-theme=dark] .topbar{background:#0B1912;}
+[data-theme=dark] .bellbadge{border-color:#0B1912;}
+[data-theme=dark] .tabs button.active{background:#E6EEE8;color:#0B1912;}
+[data-theme=dark] .field input,[data-theme=dark] .field select,[data-theme=dark] textarea,[data-theme=dark] .campusswitch select,
+[data-theme=dark] input[type=date],[data-theme=dark] input[type=time],[data-theme=dark] input[type=number],[data-theme=dark] input[type=url],[data-theme=dark] input[type=text],[data-theme=dark] select{background:var(--paper);color:var(--ink);border-color:var(--line);}
+[data-theme=dark] .btn.secondary,[data-theme=dark] .btn.danger,[data-theme=dark] .pill.outline,[data-theme=dark] .today-banner.empty,[data-theme=dark] .radio,[data-theme=dark] .chip{background:var(--panel);color:#9FD3B4;}
+[data-theme=dark] .btn.danger{color:#F0907A;border-color:#5A3226;}
+[data-theme=dark] .btn.secondary{border-color:#3C5A48;}
+[data-theme=dark] .chip.on,[data-theme=dark] .seg button.on,[data-theme=dark] .admintabs button.active{background:var(--forest);color:#fff;}
+[data-theme=dark] .admintabs button{background:transparent;color:var(--ink-soft);}
+[data-theme=dark] .modchip,[data-theme=dark] .infobox,[data-theme=dark] .duechip,[data-theme=dark] .mk.task,[data-theme=dark] .nicon,[data-theme=dark] .feature .ficon{background:#223A2D;color:#CFE6D8;}
+[data-theme=dark] .warnbox{background:#3A2119;color:#F0A58C;}
+[data-theme=dark] .cell-study{background:#1F3A2B;border-color:#4F8A66;color:#DDEFE3;}
+[data-theme=dark] .cell-exam{background:#3A2119;color:#F6C6B4;}
+[data-theme=dark] .wk-ev.cell-mod,[data-theme=dark] .wk-ev.cell-moodle,[data-theme=dark] .subjchip{color:#1B2620;}
+[data-theme=dark] .wk-ev.cell-mod .muted{color:#33413A;}
+[data-theme=dark] .bannerchange.kind-cancelled,[data-theme=dark] .noticerow.kind-cancelled .noticekind,[data-theme=dark] .kind-cancelled .nicon{background:#4A2020;color:#F3B3AD;}
+[data-theme=dark] .kind-late .nicon,[data-theme=dark] .kind-moved .nicon,[data-theme=dark] .kind-pinned .nicon{background:#3A2F12;color:#E8C676;}
+[data-theme=dark] .kind-test .nicon{background:#1F2D4A;color:#A9C1F2;}
+[data-theme=dark] .notif.unread{background:linear-gradient(90deg,#2A1B15,var(--panel) 40%);border-color:#5A3226;}
+[data-theme=dark] .consent{background:#0B1912;border:1px solid var(--line);}
+[data-theme=dark] .consent .btn:not(.secondary){background:#E6EEE8;color:#0B1912;}
+[data-theme=dark] .cell-moodle{background:#4A2C12;border-color:#F98012;color:#FFE1C4;}
+[data-theme=dark] .nophoto{background:linear-gradient(135deg,#0F2A1C,#1E4A33 55%,#0B1912);}
+[data-theme=dark] a{color:#F08A63;}
+[data-theme=dark] .subnav{box-shadow:none;}
+[data-theme=dark] img{opacity:.92;}

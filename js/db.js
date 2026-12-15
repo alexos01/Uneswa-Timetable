@@ -27,6 +27,7 @@ export async function detectCapabilities(){
     state.caps.v4 = !v.error && v.data >= 4; // notices for one course, timetable PDF, student passwords (migration 004)
     state.caps.v5 = !v.error && v.data >= 5; // levels, groups, study plan, official PDFs (migration 005)
     state.caps.v6 = !v.error && v.data >= 6; // one login, role requests (migration 006)
+    state.caps.v7 = !v.error && v.data >= 7; // grades, focus, Moodle, rotating weeks (migration 007)
   }
   return state.caps;
 }
@@ -193,6 +194,7 @@ export async function saveStudent(student){
   const row = { ...student };
   if(state.caps.campuses) row.campus_id = row.campus_id || state.campusId;
   else delete row.campus_id;
+  if(!state.caps.v7) delete row.extras; // the column arrives with migration 007; until then it stays on the device
   if(!state.caps.v5){ delete row.study_plan; delete row.tasks; } // the columns arrive with migration 005; until then they stay on the device
   if(!state.offline){
     const { data, error, signedOut } = await saveOwnRecord(sb, row);

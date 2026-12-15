@@ -2,7 +2,7 @@
 // Pure, unit tested. Unknown values are ignored.
 const TABS = ['student', 'announcements'];
 const VIEWS = ['day', 'week', 'month', 'agenda'];
-const PAGES = ['home', 'modules', 'tasks', 'exams', 'settings'];
+const PAGES = ['home', 'modules', 'tasks', 'progress', 'exams', 'settings'];
 
 export function parseLaunch(search){
   const p = new URLSearchParams(search || '');

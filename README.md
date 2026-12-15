@@ -96,6 +96,20 @@ Until the migrations run, the app works as it did before: one campus (Kwaluseni)
 
 After running `004`, `005` and then `006_role_requests.sql`, there is one sign-in page for everyone. A student number goes down the student path; an email asks for a password. After creating an account the person says what they are. Student works at once. Lecturer, class rep and admin are **requests**: a campus admin approves lecturer and class rep requests for their campus under **Admin → Role requests**, and only a super admin approves an admin request. Nobody can give themselves a role. A person with more than one role (for example a student who is a class rep) sees a switcher at the top of the page. Until `006` runs, the separate Student and Staff tabs stay.
 
+### Grades, focus, Moodle, rotating weeks and dark mode (migration 007)
+
+Run `007_student_extras.sql` after 006. It adds one saved document to each student (`students.extras`) holding grades, focus sessions, Moodle events and the rotating-week settings. That switches on the **Progress** page (focus timer with a streak, and a grades book with averages per subject and a rough GPA estimate on a generic 4.0 scale) and the settings below. Tasks also gain steps and repeating (daily, weekly, monthly), which need only `005`. Dark mode needs no migration: Settings → Appearance.
+
+**Moodle.** A student connects under Settings → Moodle by pasting the calendar export link from `learn.uneswa.ac.sz` (Calendar → Import or export calendars), or by saving the `.ics` file and importing it. Deadlines such as "Assignment 1 is due" become tasks, and timed events show on the timetable and agenda. The app never asks for a Moodle password. The link works like a password for the calendar, so it stays on the student's device and is not saved to the database. Moodle does not allow browsers to read it directly, so syncing goes through the `moodle-calendar` Edge Function, which fetches only Moodle's calendar export link on `learn.uneswa.ac.sz`:
+
+```
+supabase functions deploy moodle-calendar
+```
+
+Until it is deployed, the file import still works and the app says so if a sync fails.
+
+**Rotating weeks.** Settings → Rotating weeks. The student says which week this is (A or B), then sets each class to every week, week A or week B under Modules.
+
 ### Notifications
 
 The bell in the header shows how many announcements and class notices you have not read yet. Opening the page marks them read, per person, on that device.

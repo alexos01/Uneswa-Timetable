@@ -1,0 +1,117 @@
+import { state } from '../state.js';
+import { esc, toast } from '../util.js';
+import { GRADE_KINDS, KIND_LABEL, addGrade, gpaEstimate, overallAverage, percent, removeGrade, subjectStats, trend } from '../lib/grades.js';
+import { FOCUS_PRESETS, byCode, clock, isFinished, logSession, minutesOn, nextTimer, remainingMs, startTimer, streak } from '../lib/focus.js';
+import { focusOf, gradesOf } from '../lib/extras.js';
+import { colorOf } from '../lib/subjects.js';
+import { formatDay } from '../lib/notices.js';
+import { openCount } from '../lib/tasks.js';
+import { saveExtras } from './extras.js';
+import { todayIso } from './tasks.js';
+
+/* Progress: a focus timer and a grades book. */
+const TIMER_KEY = 'uneswa_focus';
+const readTimer = ()=>{ try{ return JSON.parse(localStorage.getItem(TIMER_KEY) || 'null'); }catch{ return null; } };
+const writeTimer = t=>{ try{ t ? localStorage.setItem(TIMER_KEY, JSON.stringify(t)) : localStorage.removeItem(TIMER_KEY); }catch{} };
+const hours = m=>m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
+const bar = (pct, color)=>`<span class="bar"><i style="width:${Math.max(2, Math.min(100, pct))}%;background:${color}"></i></span>`;
+
+export function renderFocus(student, { colors, codes }){
+  const card = document.createElement('div'); card.className = 'card'; card.id = 'focusCard';
+  const sessions = focusOf(student), today = todayIso();
+  const openTasks = (student.tasks || []).filter(t=>!t.done);
+  const preset = id=>FOCUS_PRESETS.find(p=>p.id === id) || FOCUS_PRESETS[0];
+  let timer = readTimer(), tick = null;
+
+  const stats = `<div class="statrow"><div><b>${hours(minutesOn(sessions, today))}</b><span>Today</span></div>
+      <div><b>${streak(sessions, today)}</b><span>Day streak</span></div><div><b>${sessions.length}</b><span>Sessions</span></div></div>`;
+  const week = byCode(sessions, today, 7), top = week[0]?.minutes || 1;
+  const weekRows = week.map(w=>`<div class="fcrow"><span class="fccode">${esc(w.code)}</span>${bar(w.minutes / top * 100, colorOf(colors, w.code).line)}<span class="muted">${hours(w.minutes)}</span></div>`).join('');
+
+  const finish = async ()=>{
+    clearInterval(tick);
+    const t = timer;
+    if(!t) return;
+    if(t.phase === 'work'){
+      const minutes = t.durationMs / 60000;
+      timer = nextTimer(t); writeTimer(timer);
+      notify('Focus session done', `Nice work. Take a ${preset(t.preset).rest} minute break.`);
+      await saveExtras(student, { focus:logSession(sessions, { code:t.code, taskId:t.taskId, minutes }) });
+    }else{
+      timer = null; writeTimer(null);
+      notify('Break over', 'Ready for another session?');
+      draw();
+    }
+  };
+  function notify(title, body){
+    toast(`${title}. ${body}`);
+    try{ navigator.vibrate?.([200, 100, 200]); }catch{}
+    try{ if(window.Notification?.permission === 'granted') new Notification(title, { body, icon:'icons/icon-192.png' }); }catch{}
+  }
+
+  function draw(){
+    clearInterval(tick);
+    if(timer && isFinished(timer)){ finish(); return; }
+    card.innerHTML = `<h2><span class="htitle">Focus</span></h2>
+      ${timer ? `<div class="timerbox ${timer.phase}"><div class="timerphase">${timer.phase === 'work' ? 'Focus' : 'Break'}${timer.code ? ` · ${esc(timer.code)}` : ''}</div>
+          <div class="timerclock" id="fcClock" role="timer" aria-live="off">${clock(remainingMs(timer))}</div>
+          <button class="btn secondary" id="fcStop">${timer.phase === 'work' ? 'Stop (not counted)' : 'Skip break'}</button></div>`
+      : `<div class="field"><label for="fcPreset">Session</label><select id="fcPreset">${FOCUS_PRESETS.map(p=>`<option value="${p.id}">${p.label} minutes (focus / break)</option>`).join('')}</select></div>
+         <div class="row"><div class="field" style="flex:1;min-width:140px;"><label for="fcCode">Subject</label><select id="fcCode"><option value="">Any subject</option>${codes.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div>
+           ${openCount(student.tasks) ? `<div class="field" style="flex:1;min-width:140px;"><label for="fcTask">Working on</label><select id="fcTask"><option value="">Nothing in particular</option>${openTasks.map(t=>`<option value="${esc(t.id)}" data-code="${esc(t.code)}">${esc(t.title)}</option>`).join('')}</select></div>` : ''}</div>
+         <button class="btn terracotta" id="fcStart" style="width:100%;">Start focus session</button>`}
+      ${stats}${weekRows ? `<div class="subhead">Last 7 days</div>${weekRows}` : '<div class="muted" style="margin-top:10px;">Finished sessions show up here, and a streak builds when you focus on consecutive days.</div>'}`;
+    const q = s=>card.querySelector(s);
+    q('#fcTask')?.addEventListener('change', e=>{ const c = e.target.selectedOptions[0]?.dataset.code; if(c) q('#fcCode').value = c; });
+    q('#fcStart')?.addEventListener('click', async ()=>{
+      timer = startTimer({ preset:preset(q('#fcPreset').value), code:q('#fcCode').value, taskId:q('#fcTask')?.value || '' });
+      writeTimer(timer);
+      try{ if(window.Notification?.permission === 'default') await Notification.requestPermission(); }catch{}
+      draw();
+    });
+    q('#fcStop')?.addEventListener('click', ()=>{ timer = null; writeTimer(null); draw(); });
+    if(timer){
+      tick = setInterval(()=>{
+        if(!document.body.contains(card)){ clearInterval(tick); return; }
+        if(isFinished(timer)){ finish(); return; }
+        const c = card.querySelector('#fcClock'); if(c) c.textContent = clock(remainingMs(timer));
+      }, 500);
+    }
+  }
+  draw();
+  return card;
+}
+
+export function renderGrades(student, { colors, codes }){
+  const card = document.createElement('div'); card.className = 'card'; card.id = 'gradesCard';
+  const grades = gradesOf(student), stats = subjectStats(grades), avg = overallAverage(grades), tr = trend(grades);
+  const arrow = { up:'<span class="trend up" title="Improving">▲ Improving</span>', down:'<span class="trend down" title="Dropping">▼ Dropping</span>', flat:'<span class="trend">● Steady</span>' }[tr] || '';
+  const sorted = [...grades].sort((a, b)=>(b.date || '').localeCompare(a.date || ''));
+  card.innerHTML = `<h2><span class="htitle">Grades</span>${grades.length ? ` <span class="tag">${grades.length}</span>` : ''}</h2>
+    ${grades.length ? `<div class="statrow"><div><b>${avg}%</b><span>Average</span></div><div><b>${gpaEstimate(grades).toFixed(2)}</b><span>GPA estimate</span></div><div>${arrow || '<b>-</b>'}<span>Trend</span></div></div>
+      <div class="muted" style="margin:-4px 0 10px;">The GPA is a rough estimate on a generic 4.0 scale. Your faculty may grade differently.</div>
+      ${stats.map(s=>`<div class="fcrow" data-subject="${esc(s.code)}"><span class="fccode">${esc(s.code)}</span>${bar(s.average, colorOf(colors, s.code).line)}<b>${s.average}%</b></div>`).join('')}
+      ${stats.length > 1 ? `<div class="muted" style="margin:6px 0 10px;">Strongest: <b>${esc([...stats].sort((a, b)=>b.average - a.average)[0].code)}</b> · Needs most work: <b>${esc([...stats].sort((a, b)=>a.average - b.average)[0].code)}</b></div>` : ''}` : ''}
+    <div class="subhead">Add a result</div>
+    <div class="formgrid">
+      <div class="field"><label for="grCode">Subject</label><select id="grCode"><option value="">Choose…</option>${codes.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div>
+      <div class="field"><label for="grTitle">Name</label><input id="grTitle" maxlength="60" placeholder="e.g. Test 1"></div>
+      <div class="field"><label for="grKind">Type</label><select id="grKind">${GRADE_KINDS.map(k=>`<option value="${k.id}">${k.label}</option>`).join('')}</select></div>
+      <div class="field"><label for="grScore">Your mark</label><input id="grScore" type="number" inputmode="decimal" min="0" step="any"></div>
+      <div class="field"><label for="grOutOf">Out of</label><input id="grOutOf" type="number" inputmode="decimal" min="1" step="any" value="100"></div>
+      <div class="field"><label for="grWeight">Weight (%)</label><input id="grWeight" type="number" inputmode="decimal" min="1" max="100" step="any" placeholder="optional"></div>
+      <div class="field"><label for="grDate">Date</label><input id="grDate" type="date" value="${todayIso()}"></div>
+    </div>
+    <button class="btn" id="grAdd">Add result</button>
+    ${sorted.length ? `<div id="grList" style="margin-top:14px;">${sorted.map(g=>`<div class="grrow" data-grade="${esc(g.id)}"><div><b>${esc(g.code)}</b> ${esc(g.title)} <span class="tag">${esc(KIND_LABEL[g.kind] || '')}</span>
+        <div class="muted">${g.date ? esc(formatDay(g.date)) + ' · ' : ''}${g.score}/${g.outOf}${g.weight !== 1 ? ` · counts ${g.weight}%` : ''}</div></div>
+        <b class="grpct">${Math.round(percent(g) * 10) / 10}%</b><button class="btn small danger" data-delgrade="${esc(g.id)}" aria-label="Delete ${esc(g.title)}">×</button></div>`).join('')}</div>`
+      : '<div class="muted" style="margin-top:10px;">Add a mark as you get it back and see your average per subject.</div>'}`;
+  const q = s=>card.querySelector(s);
+  q('#grAdd').onclick = ()=>{
+    try{ saveExtras(student, { grades:addGrade(grades, { code:q('#grCode').value, title:q('#grTitle').value, kind:q('#grKind').value, score:q('#grScore').value, outOf:q('#grOutOf').value, weight:q('#grWeight').value, date:q('#grDate').value }) }); }
+    catch(e){ toast(e.message); }
+  };
+  card.querySelectorAll('[data-delgrade]').forEach(b=>{ b.onclick = ()=>saveExtras(student, { grades:removeGrade(grades, b.dataset.delgrade) }); });
+  return card;
+}

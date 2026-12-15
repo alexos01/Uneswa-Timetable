@@ -5,6 +5,7 @@ import { pageFromHash, pagesFor, resolvePage } from '../../js/lib/pages.js';
 test('Tasks only exists once the database has it', ()=>{
   assert.deepEqual(pagesFor({}).map(p=>p.id), ['home', 'modules', 'exams', 'settings']);
   assert.deepEqual(pagesFor({ v5:true }).map(p=>p.id), ['home', 'modules', 'tasks', 'exams', 'settings']);
+  assert.deepEqual(pagesFor({ v5:true, v7:true }).map(p=>p.id), ['home', 'modules', 'tasks', 'progress', 'exams', 'settings']);
 });
 test('pageFromHash reads known pages only', ()=>{
   assert.equal(pageFromHash('#/exams', {}), 'exams');

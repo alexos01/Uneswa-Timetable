@@ -402,7 +402,7 @@ test('settings: account, reminders, default view, install, help and legal links'
   await studentSignIn(page); await pickCsc111(page);
   await page.click('[data-page=settings]');
   await page.waitForSelector('#set-legal');
-  assert.deepEqual(await page.$$eval('.settings .card h2', h=>h.map(x=>x.textContent)), ['Account', 'Reminders', 'Timetable', 'This device', 'Help', 'About and privacy']);
+  assert.deepEqual(await page.$$eval('.settings .card h2', h=>h.map(x=>x.textContent)), ['Account', 'Reminders', 'Appearance', 'Timetable', 'This device', 'Help', 'About and privacy']);
   assert.match(await page.textContent('#set-account'), /Test Student[\s\S]*202100123/);
   assert.equal(await page.locator('#studentCampusSel option').count(), 3);
   await page.fill('#notifMins', '25'); await page.press('#notifMins', 'Tab');
