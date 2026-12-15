@@ -6,6 +6,7 @@ import { repCourses } from '../lib/announcements.js';
 import { announcementCard, sortAnnouncements } from './announcements.js';
 import { loadLecturerCodes, renderSessionsEditor } from './lecturer.js';
 import { renderNoticeForm, renderNoticeList } from './notices.js';
+import { renderMyGroups } from './groups.js';
 import { staffHeader, signOut } from './staff.js';
 
 /* Class rep
@@ -29,6 +30,7 @@ export function renderRep(){
     right.appendChild(renderNoticeList(codes, { title:'Upcoming notices for your modules', canDelete:true, onChange: ()=>render() }));
     right.appendChild(renderMyAnnouncements());
     right.appendChild(renderSessionsEditor(codes));
+    right.appendChild(renderMyGroups());
     grid.append(left, right);
     body.appendChild(grid);
   },0);

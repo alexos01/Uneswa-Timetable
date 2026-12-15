@@ -23,6 +23,18 @@ test('a class reminder is due exactly the lead time before, once per session', (
   assert.equal(dueReminders({ subs:[sub], modules, notices:[], now: at('08:01') }).length, 0);
 });
 
+test('a class stored as hour slots reminds once, before its first hour', ()=>{
+  const slots = ['09:00','10:00','11:00'].map((s, i)=>({ id:`h${i}`, code:'CHE301', day:'Monday', start_time:s, end_time:s.replace(':00', ':50'), venue:'S.2.55' }));
+  const long = { ...sub, module_ids:['h0','h1','h2'], codes:['CHE301'] };
+  const first = dueReminders({ subs:[long], modules:slots, notices:[], now: at('08:50') });
+  assert.deepEqual(first.map(d=>d.message.title), ['CHE301 starts in 10 min']);
+  assert.equal(dueReminders({ subs:[long], modules:slots, notices:[], now: at('09:50') }).length, 0, 'second hour is the same class');
+  assert.equal(dueReminders({ subs:[long], modules:slots, notices:[], now: at('10:50') }).length, 0, 'third hour is the same class');
+  // A real gap (12:00 after 09:00-11:50) is a new class and still reminds.
+  const later = [...slots, { id:'h3', code:'CHE301', day:'Monday', start_time:'14:00', end_time:'14:50', venue:'S.2.55' }];
+  assert.equal(dueReminders({ subs:[{ ...long, module_ids:['h0','h1','h2','h3'] }], modules:later, notices:[], now: at('13:50') }).length, 1);
+});
+
 test('cancelled classes are skipped, late ones move, moved ones change venue', ()=>{
   const n = (kind, extra={})=>({ id:kind, code:'CSC111', kind, notice_date:'2026-10-19', start_time:'08:10', ...extra });
   assert.equal(dueReminders({ subs:[sub], modules, notices:[n('cancelled')], now: at('08:00') }).length, 0);

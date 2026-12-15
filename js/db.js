@@ -23,6 +23,7 @@ export async function detectCapabilities(){
     const v = await sb.rpc('app_schema_version');
     if(v.error && isNetworkError(v.error)) throw v.error;
     state.caps.v3 = !v.error && v.data >= 3; // class reps, late notices, push (migration 003)
+    state.caps.v4 = !v.error && v.data >= 4; // levels, groups, study plan, official PDFs (migration 004)
   }
   return state.caps;
 }
@@ -121,6 +122,11 @@ export async function loadAll(){
     state.announcements = (a.data || []).filter(x=>!x.expires_at || new Date(x.expires_at).getTime() > now);
     state.notices = n.data || [];
   }
+  if(state.caps.v4){
+    const d = await sb.from('official_documents').select('*').eq('campus_id', state.campusId).order('created_at', { ascending:false });
+    if(d.error && isNetworkError(d.error)) throw d.error;
+    state.documents = d.data || [];
+  } else state.documents = [];
   state.loadedAt = new Date().toISOString();
 }
 
@@ -128,7 +134,7 @@ export async function loadAll(){
 export async function ensureCampus(id){
   if(!state.caps.campuses || !id || id===state.campusId) return false;
   state.campusId = id;
-  state.pickFaculty = ''; state.pickProgramme = ''; state.pickYear = '';
+  state.pickLevel = ''; state.pickFaculty = ''; state.pickProgramme = ''; state.pickYear = ''; state.pickSubject = '';
   await loadAll();
   return true;
 }
@@ -147,6 +153,7 @@ export function subscribeRealtime(){
   const tables = ['faculties','programmes','modules','exams','settings'];
   if(state.caps.campuses) tables.push('campus_settings');
   if(state.caps.notices) tables.push('announcements','class_notices');
+  if(state.caps.v4) tables.push('official_documents');
   for(const table of tables){
     ch.on('postgres_changes', {event:'*', schema:'public', table}, ()=>scheduleRefresh());
   }
@@ -183,6 +190,7 @@ export async function saveStudent(student){
   const row = { ...student };
   if(state.caps.campuses) row.campus_id = row.campus_id || state.campusId;
   else delete row.campus_id;
+  if(!state.caps.v4) delete row.study_plan; // the column arrives with migration 004; until then the plan stays on the device
   if(!state.offline){
     const { data, error } = await sb.from('students').upsert(row).select().single();
     if(!error){ state.currentStudent = data; return data; }

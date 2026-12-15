@@ -73,3 +73,26 @@ export function v3Seed(){
   s.tables.push_subscriptions = [];
   return s;
 }
+
+/** After migration 004: levels, groups and staff timetables, study plan, official PDFs. */
+export function v4Seed(){
+  const s = v3Seed();
+  s.schemaVersion = 4;
+  const t = s.tables;
+  t.programmes.forEach(p=>{ p.level = 'undergraduate'; p.kind = 'course'; p.status = 'approved'; });
+  t.programmes.push(
+    { id:'prog-dip', name:'Diploma in Computing', faculty_id:'fac-sci', campus_id:'kwaluseni', level:'diploma', kind:'course', status:'approved' },
+    { id:'grp-ok', name:'Chemistry repeat group', faculty_id:null, campus_id:'kwaluseni', level:'undergraduate', kind:'group', status:'approved' },
+    { id:'grp-wait', name:'Choir practice', faculty_id:null, campus_id:'kwaluseni', level:'undergraduate', kind:'group', status:'pending', created_by:'u-lect', note:'Weekly rehearsal' },
+  );
+  t.modules.push(
+    { id:'g1', code:'CHE-REP', day:'Tuesday', start_time:'17:00', end_time:'18:00', venue:'LAB 1', lecturer:'Dr Dlamini', programme_id:'grp-ok', campus_id:'kwaluseni' },
+    { id:'g2', code:'CHOIR', day:'Wednesday', start_time:'17:00', end_time:'18:00', venue:'Hall', lecturer:'Mrs Nxumalo', programme_id:'grp-wait', campus_id:'kwaluseni' },
+  );
+  t.students.forEach(x=>{ x.study_plan = x.study_plan || []; });
+  t.official_documents = [
+    { id:'d1', campus_id:'kwaluseni', kind:'composite', title:'Semester 1 composite', semester:'Semester 1', file_path:'kwaluseni/1-composite.pdf', file_name:'composite.pdf', size_bytes:2097152, created_at:'2026-09-01T08:00:00Z' },
+    { id:'d2', campus_id:'luyengo', kind:'exam', title:'Luyengo exams', file_path:'luyengo/1-exams.pdf', file_name:'exams.pdf', size_bytes:1000, created_at:'2026-09-01T08:00:00Z' },
+  ];
+  return s;
+}

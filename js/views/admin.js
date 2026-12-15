@@ -8,6 +8,8 @@ import { renderAdminSettings } from './admin-settings.js';
 import { loadStudentsList, renderAdminStudents } from './admin-students.js';
 import { renderAdminStaff } from './admin-staff.js';
 import { renderAdminNotices } from './admin-notices.js';
+import { renderAdminApprovals } from './groups.js';
+import { renderAdminDocuments } from './documents.js';
 import { staffHeader, signOut } from './staff.js';
 
 /* Admin view */
@@ -17,6 +19,8 @@ const ADMIN_TABS = [
   ['exams', 'Exam timetable'],
   ['aiimport', 'AI Import'],
   ['notices', 'Announcements &amp; notices', s=>s.caps.notices],
+  ['groups', 'Groups &amp; approvals', s=>s.caps.v4],
+  ['documents', 'Official PDFs', s=>s.caps.v4],
   ['students', 'Students'],
   ['staffmgmt', 'Staff &amp; lecturers', s=>s.caps.campuses],
   ['settings', 'Settings'],
@@ -47,6 +51,8 @@ export function renderAdmin(){
     else if(state.adminTab==='exams') body.appendChild(renderAdminEntries('exams'));
     else if(state.adminTab==='aiimport') body.appendChild(renderAiImport());
     else if(state.adminTab==='notices') body.appendChild(renderAdminNotices());
+    else if(state.adminTab==='groups') body.appendChild(renderAdminApprovals());
+    else if(state.adminTab==='documents') body.appendChild(renderAdminDocuments());
     else if(state.adminTab==='students'){ await loadStudentsList(); body.appendChild(renderAdminStudents()); }
     else if(state.adminTab==='staffmgmt') body.appendChild(await renderAdminStaff());
     else body.appendChild(renderAdminSettings());

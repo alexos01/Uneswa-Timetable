@@ -31,6 +31,49 @@ test('student registers, picks a course and sees the module in the weekly grid',
   assert.deepEqual(errors, []);
 });
 
+/** A catch-all degree like the live "Bachelor of Science": several subjects, and a 3-hour class stored as hour slots. */
+function umbrellaSeed(){
+  const seed = legacySeed();
+  const mk = (id, code, day, start, end, venue='S.2.55')=>({ id, code, day, start_time:start, end_time:end, venue, programme_id:ids.BSC_CS });
+  seed.tables.modules.push(
+    mk('h1','CHE301','Tuesday','12:00','12:50'), mk('h2','CHE301','Tuesday','13:00','13:50'), mk('h3','CHE301','Tuesday','14:00','14:50'),
+    mk('h4','CHE301','Friday','12:00','12:50'),
+    mk('p1','PHY101','Monday','09:00','09:50','S.1.01'),
+  );
+  return seed;
+}
+
+test('a class stored as hour slots shows once, and a subject filter hides other subjects', async ()=>{
+  const { page, errors } = await openApp(browser, server.url, umbrellaSeed());
+  await signIn(page);
+  await page.selectOption('#facSel', ids.FAC_SCI);
+  await page.selectOption('#progSel', ids.BSC_CS);
+
+  // Subjects come from the module codes, with a count of modules each.
+  const subjects = await page.locator('#subjectSel option').allTextContents();
+  assert.ok(subjects.some(s=>/^CHE · 1 module$/.test(s)), `CHE listed: ${subjects}`);
+  assert.ok(subjects.some(s=>/^PHY · 1 module$/.test(s)));
+
+  await page.selectOption('#subjectSel', 'CHE');
+  const rows = await page.locator('#modList .modrow').allTextContents();
+  assert.equal(rows.length, 1, 'only chemistry is listed');
+  assert.match(rows[0], /CHE301.*2 sessions\/wk/, '4 hour slots are 2 classes: Tue 12:00-14:50 and Fri 12:00-12:50');
+  assert.match(rows[0], /Tue 12:00–14:50/);
+
+  await page.locator('#modList .modrow', { hasText:'CHE301' }).locator('input').check();
+  await page.waitForSelector('table.grid .cell-mod');
+  const cells = await page.locator('table.grid .cell-mod').allTextContents();
+  assert.equal(cells.length, 2, 'the grid shows each class once, not once per hour');
+  assert.ok(cells.some(c=>/CHE30112:00–14:50/.test(c.replace(/\s+/g,''))));
+  assert.match(await page.textContent('.modchip'), /^CHE301 ×2$/, 'chips count classes, not hour slots');
+  const db = await tables(page);
+  assert.deepEqual(db.students[0].module_ids.sort(), ['h1','h2','h3','h4'], 'every stored row is still saved');
+
+  await page.selectOption('#subjectSel', '');
+  assert.ok(await page.locator('#modList .modrow').count() > 1, 'all subjects again');
+  assert.deepEqual(errors, []);
+});
+
 test('timetable exports as a PDF', async ()=>{
   const { page, errors } = await openApp(browser, server.url, legacySeed());
   await signIn(page);

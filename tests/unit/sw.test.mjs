@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -27,7 +27,7 @@ test('the service worker caches every file the app loads', async ()=>{
     ...(await walk('js')), ...(await walk('css')), ...(await walk('icons')),
     ...(await walk('vendor')).filter(f=>f.endsWith('.js')),
     'index.html', 'manifest.webmanifest',
-  ].map(f=>relative('.', f));
+  ].map(f=>relative('.', f).split(sep).join('/')); // sw.js uses "/" on every OS
   const missing = needed.filter(f=>!cached.has(f));
   assert.deepEqual(missing, [], 'add these to APP_FILES in sw.js');
 });

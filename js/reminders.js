@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { myModules } from './views/student.js';
+import { myModules, mySessions } from './views/student.js';
 import { isNative, replaceScheduledReminders, showNow } from './platform.js';
 import { planReminders, reminderId } from './lib/reminders.js';
 import { CHANGE_KINDS, changeAlert, localIsoDate, unseenChanges, upcomingNotices } from './lib/notices.js';
@@ -25,7 +25,7 @@ export function startReminders(){
 export function currentPlan(now = new Date()){
   const student = state.currentStudent;
   if(!student || !state.notif.enabled) return [];
-  const sessions = myModules(student);
+  const sessions = mySessions(student); // one reminder per class, not one per hour of it
   const codes = [...new Set(sessions.map(s=>s.code))];
   return planReminders({ sessions, notices: upcomingNotices(state.notices, codes), minutesBefore: state.notif.minutesBefore, now });
 }
@@ -61,7 +61,7 @@ function startWebReminders(){
     if(!student || !state.notif.enabled || !('Notification' in window) || Notification.permission!=='granted') return;
     const now=new Date(); const dayNames=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
     const today=dayNames[now.getDay()]; const nowMin=now.getHours()*60+now.getMinutes();
-    myModules(student).forEach(m=>{
+    mySessions(student).forEach(m=>{
       if(m.day!==today) return;
       const [h,mi]=m.start_time.split(':').map(Number); const startMin=h*60+mi;
       if(startMin-nowMin===state.notif.minutesBefore){

@@ -9,20 +9,42 @@ import { courseTimetable, exportCoursePdf, exportPdf } from '../pdf.js';
 import { saveText } from '../platform.js';
 import { templateHeader, toCsv } from '../lib/csv.js';
 import { render } from '../render.js';
-import { facName, moduleYear, progName, programmesInFaculty, state, yearLabel } from '../state.js';
+import { browsableModules, facName, moduleYear, progName, state, yearLabel } from '../state.js';
+import { KIND_LABEL, LEVELS, OTHER_GROUPS, facultyChoices, isGroup, kindOf, levelCounts, programmesFor } from '../lib/levels.js';
 import { esc, toast } from '../util.js';
-import { searchModules, sortSessions } from '../lib/modules.js';
+import { renderStudyPlan } from './study-plan.js';
+import { renderOfficialDocuments } from './documents.js';
+import { mergeSessions, searchModules, sortSessions, subjectOf } from '../lib/modules.js';
 import { changeFor, formatDay, localIsoDate, noticeSummary } from '../lib/notices.js';
 
 /* Student view */
+/** The student's timetable rows exactly as stored: one per hour slot. Use for ids and saving. */
 export function myModules(student){ return state.modules.filter(m => (student.module_ids||[]).includes(m.id)); }
+/** The classes the student attends: back-to-back hours joined into one block. Use for anything shown or scheduled. */
+export function mySessions(student){ return mergeSessions(myModules(student)); }
+
+/** "Mon 08:00–09:50 · G.005" for each class, joined for a module row. Groups and staff timetables add the lecturer. */
+function sessionSummary(blocks){
+  return blocks.map(s=>`${s.day.slice(0,3)} ${s.start_time}–${s.end_time||''} · ${s.venue||'TBC'}${s.lecturer ? ` · ${s.lecturer}` : ''}`).join(' · ');
+}
+
+/** The faculty <option>s: faculties with a course at the chosen level, plus groups and staff timetables. */
+function facultyOptionsHtml(){
+  const { faculties, hasGroups } = facultyChoices(state.faculties, state.programmes, state.pickLevel);
+  return faculties.map(f=>`<option value="${esc(f.id)}" ${state.pickFaculty===f.id?'selected':''}>${esc(f.name)}</option>`).join('')
+    + (hasGroups ? `<option value="${OTHER_GROUPS}" ${state.pickFaculty===OTHER_GROUPS?'selected':''}>Other groups &amp; staff timetables</option>` : '');
+}
+function levelOptionsHtml(){
+  const counts = levelCounts(state.programmes);
+  return `<option value="">All levels</option>` + LEVELS.map(l=>`<option value="${l.id}" ${state.pickLevel===l.id?'selected':''}>${esc(l.label)}${counts[l.id] ? ` · ${counts[l.id]} course${counts[l.id]>1?'s':''}` : ' · none yet'}</option>`).join('');
+}
 export function myExams(student){
   const codes = new Set(myModules(student).map(m=>m.code));
   return state.exams.filter(e => codes.has(e.code)).sort((a,b)=> (a.exam_date||'').localeCompare(b.exam_date||''));
 }
 export function nextClass(student){
   const now=new Date(); const dayNames=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-  const mods = myModules(student); const todayIdx = now.getDay(); const nowMin = now.getHours()*60+now.getMinutes();
+  const mods = mySessions(student); const todayIdx = now.getDay(); const nowMin = now.getHours()*60+now.getMinutes();
   const todays = mods.filter(m=>m.day===dayNames[todayIdx]);
   const upcomingToday = todays.filter(m=>{ const [h,mi]=m.start_time.split(':').map(Number); return h*60+mi>=nowMin; }).sort((a,b)=>a.start_time.localeCompare(b.start_time));
   const dayAfter = d=>{ const x = new Date(now); x.setDate(x.getDate()+d); return x; };
@@ -137,18 +159,21 @@ export function renderStudent(){
   const grid2=document.createElement('div'); grid2.className='grid2';
 
   const left=document.createElement('div');
+  let step = 1; // the picker's numbered steps; Level only exists once migration 004 is run
   left.innerHTML = `
     <div class="card">
       <h2><span class="htitle">Add your modules</span></h2>
-      <div class="field"><label><span class="stepnum">1</span>Faculty</label>
-        <select id="facSel"><option value="">Choose a faculty…</option>
-          ${state.faculties.map(f=>`<option value="${f.id}" ${state.pickFaculty===f.id?'selected':''}>${esc(f.name)}</option>`).join('')}
-        </select></div>
-      <div class="field"><label><span class="stepnum">2</span>Course</label>
+      ${state.caps.v4 ? `<div class="field"><label for="levelSel"><span class="stepnum">${step++}</span>Level (certificate, degree, IDE, postgraduate, master's, PhD)</label>
+        <select id="levelSel">${levelOptionsHtml()}</select></div>` : ''}
+      <div class="field"><label for="facSel"><span class="stepnum">${step++}</span>Faculty</label>
+        <select id="facSel"><option value="">Choose a faculty…</option>${facultyOptionsHtml()}</select></div>
+      <div class="field"><label for="progSel"><span class="stepnum">${step++}</span>Course or group</label>
         <select id="progSel"><option value="">Choose a course…</option></select></div>
-      <div class="field"><label><span class="stepnum">3</span>Year (optional, narrows the list)</label>
+      <div class="field"><label for="yearSel"><span class="stepnum">${step++}</span>Year (optional, narrows the list)</label>
         <select id="yearSel"><option value="">All years</option></select></div>
-      <div class="field"><label><span class="stepnum">4</span>Modules on this course</label></div>
+      <div class="field"><label for="subjectSel"><span class="stepnum">${step++}</span>Subject (optional, for degrees that cover several subjects)</label>
+        <select id="subjectSel"><option value="">All subjects</option></select></div>
+      <div class="field"><label><span class="stepnum">${step++}</span>Modules on this course</label></div>
       <div class="modlist" id="modList"></div>
       <div class="row coursedl" id="courseDownloads" hidden><span class="muted">Official timetable for this course:</span>
         <button class="btn small secondary" id="coursePdfBtn">PDF</button><button class="btn small secondary" id="courseCsvBtn">CSV</button></div>
@@ -174,6 +199,9 @@ export function renderStudent(){
   }
   right.appendChild(renderWeekGrid(student));
   right.appendChild(renderExamsCard(student));
+  if(state.caps.v4) right.appendChild(renderStudyPlan(student));
+  const officialDocs = renderOfficialDocuments();
+  if(officialDocs) right.appendChild(officialDocs);
   grid2.appendChild(right);
   wrap.appendChild(grid2);
 
@@ -181,20 +209,42 @@ export function renderStudent(){
     const facSel = document.getElementById('facSel');
     const progSel = document.getElementById('progSel');
     const yearSel = document.getElementById('yearSel');
+    const subjectSel = document.getElementById('subjectSel');
+    const levelSel = document.getElementById('levelSel');
+    function refreshFacultyOptions(){
+      facSel.innerHTML = `<option value="">Choose a faculty…</option>` + facultyOptionsHtml();
+      if(state.pickFaculty && facSel.value !== state.pickFaculty) state.pickFaculty = ''; // not offered at this level
+    }
     function refreshProgOptions(){
-      const opts = programmesInFaculty(state.pickFaculty);
-      progSel.innerHTML = `<option value="">Choose a course…</option>` + opts.map(p=>`<option value="${p.id}" ${state.pickProgramme===p.id?'selected':''}>${esc(p.name)}</option>`).join('');
+      const opts = programmesFor(state.programmes, { facultyId: state.pickFaculty, level: state.pickLevel });
+      const withTimetable = new Set(browsableModules().map(m=>m.programme_id));
+      progSel.innerHTML = `<option value="">Choose a course…</option>` + opts.map(p=>`<option value="${p.id}" ${state.pickProgramme===p.id?'selected':''}>${esc(p.name)}${isGroup(p) ? ` (${KIND_LABEL[kindOf(p)].toLowerCase()})` : ''}${withTimetable.has(p.id) ? '' : ' (no timetable yet)'}</option>`).join('');
     }
     function refreshYearOptions(){
-      const mods = state.modules.filter(m=>m.programme_id===state.pickProgramme);
+      const mods = browsableModules().filter(m=>m.programme_id===state.pickProgramme);
       const years = [...new Set(mods.map(m=>moduleYear(m.code)).filter(y=>y!=null))].sort((a,b)=>a-b);
       yearSel.innerHTML = `<option value="">All years</option>` + years.map(y=>`<option value="${y}" ${String(state.pickYear)===String(y)?'selected':''}>${yearLabel(y)}</option>`).join('');
     }
-    facSel.onchange = e=>{ state.pickFaculty = e.target.value; state.pickProgramme=''; state.pickYear=''; refreshProgOptions(); refreshYearOptions(); renderProgModList(student); };
-    progSel.onchange = e=>{ state.pickProgramme = e.target.value; state.pickYear=''; refreshYearOptions(); renderProgModList(student); renderSearchList(student, state.searchQuery); };
-    yearSel.onchange = e=>{ state.pickYear = e.target.value; renderProgModList(student); };
+    /** Subjects (module-code letters) on the chosen course and year; a pick that no longer exists is dropped. */
+    function refreshSubjectOptions(){
+      let mods = browsableModules().filter(m=>m.programme_id===state.pickProgramme);
+      if(state.pickYear) mods = mods.filter(m=>String(moduleYear(m.code))===String(state.pickYear));
+      const counts = {};
+      for(const code of new Set(mods.map(m=>m.code))){ const s = subjectOf(code); if(s) counts[s] = (counts[s]||0) + 1; }
+      if(!counts[state.pickSubject]) state.pickSubject = '';
+      subjectSel.innerHTML = `<option value="">All subjects</option>` + Object.keys(counts).sort().map(s=>`<option value="${s}" ${state.pickSubject===s?'selected':''}>${s} · ${counts[s]} module${counts[s]>1?'s':''}</option>`).join('');
+    }
+    if(levelSel) levelSel.onchange = e=>{
+      state.pickLevel = e.target.value; state.pickProgramme=''; state.pickYear=''; state.pickSubject='';
+      refreshFacultyOptions(); refreshProgOptions(); refreshYearOptions(); refreshSubjectOptions(); renderProgModList(student);
+    };
+    facSel.onchange = e=>{ state.pickFaculty = e.target.value; state.pickProgramme=''; state.pickYear=''; state.pickSubject=''; refreshProgOptions(); refreshYearOptions(); refreshSubjectOptions(); renderProgModList(student); };
+    progSel.onchange = e=>{ state.pickProgramme = e.target.value; state.pickYear=''; state.pickSubject=''; refreshYearOptions(); refreshSubjectOptions(); renderProgModList(student); renderSearchList(student, state.searchQuery); };
+    yearSel.onchange = e=>{ state.pickYear = e.target.value; refreshSubjectOptions(); renderProgModList(student); };
+    subjectSel.onchange = e=>{ state.pickSubject = e.target.value; renderProgModList(student); };
     refreshProgOptions();
     refreshYearOptions();
+    refreshSubjectOptions();
     renderProgModList(student);
     document.getElementById('coursePdfBtn').onclick = ()=>exportCoursePdf(state.pickProgramme, state.pickYear);
     document.getElementById('courseCsvBtn').onclick = ()=>exportCourseCsv(state.pickProgramme, state.pickYear);
@@ -250,7 +300,7 @@ export async function toggleModuleGroup(student, ids, checked){
 function exportCourseCsv(programmeId, year){
   const { sessions } = courseTimetable(programmeId, year);
   const prog = state.programmes.find(p=>p.id===programmeId);
-  const rows = sortSessions(sessions).map(m=>[m.code, m.day, m.start_time, m.end_time, m.venue, prog?.name || '', prog?.faculty_id ? facName(prog.faculty_id) : '']);
+  const rows = mergeSessions(sessions).map(m=>[m.code, m.day, m.start_time, m.end_time, m.venue, prog?.name || '', prog?.faculty_id ? facName(prog.faculty_id) : '']);
   const name = (prog?.name || 'course').trim().replace(/[^A-Za-z0-9.]+/g, '-');
   saveText(toCsv([templateHeader('modules'), ...rows]), `${name}${year ? '-year-'+year : ''}-timetable.csv`)
     .then(how=>toast(how === 'shared' ? 'CSV ready to save or share' : 'CSV downloaded'))
@@ -261,21 +311,22 @@ export function renderProgModList(student){
   const el = document.getElementById('modList');
   if(!el) return;
   const dl = document.getElementById('courseDownloads');
-  if(dl) dl.hidden = !state.pickProgramme || !state.modules.some(m=>m.programme_id===state.pickProgramme);
+  const browsable = browsableModules();
+  if(dl) dl.hidden = !state.pickProgramme || !browsable.some(m=>m.programme_id===state.pickProgramme);
   if(!state.pickProgramme){ el.innerHTML = `<div class="empty-state">Pick a faculty and course above to see its modules.</div>`; return; }
-  let mods = state.modules.filter(m=>m.programme_id===state.pickProgramme);
+  let mods = browsable.filter(m=>m.programme_id===state.pickProgramme);
   if(state.pickYear){ mods = mods.filter(m=>String(moduleYear(m.code))===String(state.pickYear)); }
-  if(mods.length===0){ el.innerHTML = `<div class="empty-state">${state.pickYear?'No modules for that year on this course.':'No modules loaded for this course yet.'}</div>`; return; }
+  if(state.pickSubject){ mods = mods.filter(m=>subjectOf(m.code)===state.pickSubject); }
+  if(mods.length===0){ el.innerHTML = `<div class="empty-state">${state.pickYear||state.pickSubject?'No modules match that year and subject on this course.':'No modules loaded for this course yet.'}</div>`; return; }
   const groups = groupModulesByCode(mods);
   const codes = Object.keys(groups).sort();
   el.innerHTML = codes.map(code=>{
-    const sessions = groups[code].slice().sort((a,b)=> DAYS.indexOf(a.day)-DAYS.indexOf(b.day) || a.start_time.localeCompare(b.start_time));
-    const ids = sessions.map(s=>s.id);
+    const ids = groups[code].map(s=>s.id); // every stored row, so ticking selects the whole module
+    const blocks = mergeSessions(groups[code]); // what the student attends
     const checked = ids.some(id=>(student.module_ids||[]).includes(id));
-    const summary = sessions.map(s=>`${s.day.slice(0,3)} ${s.start_time}–${s.end_time||''} · ${s.venue||'TBC'}`).join(' · ');
     return `<label class="modrow"><input type="checkbox" data-ids="${ids.join(',')}" ${checked?'checked':''}>
-      <div><div class="code">${esc(code)} <span class="muted">(${sessions.length} session${sessions.length>1?'s':''}/wk)</span></div>
-      <div class="meta">${esc(summary)}</div></div></label>`;
+      <div><div class="code">${esc(code)} <span class="muted">(${blocks.length} session${blocks.length>1?'s':''}/wk)</span></div>
+      <div class="meta">${esc(sessionSummary(blocks))}</div></div></label>`;
   }).join('');
   el.querySelectorAll('input[type=checkbox]').forEach(cb=>{
     cb.onchange = e=>toggleModuleGroup(student, e.target.getAttribute('data-ids').split(','), e.target.checked);
@@ -285,7 +336,7 @@ export function renderSearchList(student, q){
   const el = document.getElementById('searchList');
   if(!el) return;
   state.searchQuery = q||'';
-  const results = searchModules(state.modules, q, { programmeId: state.pickProgramme, allCourses: state.searchAllCourses });
+  const results = searchModules(browsableModules(), q, { programmeId: state.pickProgramme, allCourses: state.searchAllCourses });
   if(!(q||'').trim()){ el.innerHTML=''; return; }
   const scopeNote = state.pickProgramme && !state.searchAllCourses
     ? `No match in ${esc(progName(state.pickProgramme))}. Tick “Include other courses” to search electives.`
@@ -293,10 +344,9 @@ export function renderSearchList(student, q){
   el.innerHTML = results.map(g=>{
     const ids = g.sessions.map(s=>s.id);
     const checked = ids.some(id=>(student.module_ids||[]).includes(id));
-    const summary = g.sessions.map(s=>`${s.day.slice(0,3)} ${s.start_time}–${s.end_time||''} · ${s.venue||'TBC'}`).join(' · ');
     return `<label class="modrow"><input type="checkbox" data-ids="${ids.join(',')}" ${checked?'checked':''}>
       <div><div class="code">${esc(g.code)} <span class="muted">· ${esc(progName(g.programme_id))}</span></div>
-      <div class="meta">${esc(summary)}</div></div></label>`;
+      <div class="meta">${esc(sessionSummary(mergeSessions(g.sessions)))}</div></div></label>`;
   }).join('') || `<div class="empty-state">${scopeNote}</div>`;
   el.querySelectorAll('input[type=checkbox]').forEach(cb=>{
     cb.onchange = e=>toggleModuleGroup(student, e.target.getAttribute('data-ids').split(','), e.target.checked);
@@ -305,7 +355,7 @@ export function renderSearchList(student, q){
 
 export function renderMyCourses(student){
   const card=document.createElement('div'); card.className='card';
-  const mods = myModules(student);
+  const mods = mySessions(student);
   const uniqueCodes = new Set(mods.map(m=>m.code));
   card.innerHTML = `<h2><span class="htitle">My registered courses</span>${uniqueCodes.size ? ` <span class="pill">${uniqueCodes.size} module${uniqueCodes.size!==1?'s':''}</span>` : ''}</h2>`;
   if(mods.length===0){ card.innerHTML += `<div class="empty-state">No modules yet. Pick your faculty and course to add them.</div>`; return card; }
@@ -319,7 +369,7 @@ export function renderMyCourses(student){
       return `<span class="modchip">${esc(code)}${n>1?` ×${n}`:''}</span>`;
     }).join('');
     g.innerHTML = `<div class="cgtitle">${esc(progName(pid))}</div>
-      <div class="cgfac">${esc(facName(state.programmes.find(p=>p.id===pid)?.faculty_id))}</div>
+      <div class="cgfac">${esc(isGroup(state.programmes.find(p=>p.id===pid)) ? KIND_LABEL[kindOf(state.programmes.find(p=>p.id===pid))] : facName(state.programmes.find(p=>p.id===pid)?.faculty_id))}</div>
       <div>${chips}</div>`;
     card.appendChild(g);
   });
@@ -328,7 +378,7 @@ export function renderMyCourses(student){
 
 export function renderWeekGrid(student){
   const card=document.createElement('div'); card.className='card';
-  const mods = myModules(student);
+  const mods = mySessions(student); // a 3-hour class is one entry in its first hour, not three
   card.innerHTML = `<h2><span class="htitle">Weekly timetable</span>${mods.length ? ' <button class="btn small terracotta" id="exportPdfBtn">Export PDF</button>' : ''}</h2>`;
   if(mods.length===0){ card.appendChild(Object.assign(document.createElement('div'),{className:'empty-state',textContent:'Your week fills in as you add modules.'})); return card; }
   const table=document.createElement('table'); table.className='grid';
@@ -339,7 +389,7 @@ export function renderWeekGrid(student){
     rows+=`<tr><td class="timecol">${h}</td>`;
     DAYS.forEach(day=>{
       const cellMods = mods.filter(m=> m.day===day && Number(m.start_time.split(':')[0])===hourNum);
-      rows+=`<td>${cellMods.map(m=>`<div class="cell-mod"><b>${esc(m.code)}</b>${esc(m.start_time)}–${esc(m.end_time||'')}<br>${esc(m.venue||'TBC')}</div>`).join('')}</td>`;
+      rows+=`<td>${cellMods.map(m=>`<div class="cell-mod"><b>${esc(m.code)}</b>${esc(m.start_time)}–${esc(m.end_time||'')}<br>${esc(m.venue||'TBC')}${m.lecturer ? `<br><span class="muted">${esc(m.lecturer)}</span>` : ''}</div>`).join('')}</td>`;
     });
     rows+='</tr>';
   });

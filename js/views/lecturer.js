@@ -4,6 +4,7 @@ import { state, progName } from '../state.js';
 import { esc, toast } from '../util.js';
 import { WEEKDAYS, sortSessions } from '../lib/modules.js';
 import { renderNoticeForm, renderNoticeList } from './notices.js';
+import { renderMyGroups } from './groups.js';
 import { staffHeader, signOut } from './staff.js';
 
 /* Lecturer portal
@@ -31,6 +32,7 @@ export function renderLecturer(){
     left.appendChild(renderNoticeList(codes, { title:'Your upcoming notices', canDelete:true, onChange: ()=>render() }));
     const right = document.createElement('div');
     right.appendChild(renderSessionsEditor(codes));
+    right.appendChild(renderMyGroups());
     grid.append(left, right);
     body.appendChild(grid);
   },0);

@@ -7,13 +7,14 @@ let server, browser;
 before(async ()=>{ server = await startServer(); browser = await launch(); });
 after(async ()=>{ await browser?.close(); await server?.close(); });
 
-// js/config.js ships with push off; the test turns it on with a dummy key.
-async function withPushKey({ context }){
+// Whatever key js/config.js ships with, each test sets its own: a dummy key to turn
+// push on, or '' to turn it off.
+const withPushKey = (key = 'BPushTestKey')=>async ({ context })=>{
   await context.route('**/js/config.js', async route=>{
     const res = await route.fetch();
-    route.fulfill({ response: res, body: (await res.text()).replace('PUSH_PUBLIC_KEY = ""', 'PUSH_PUBLIC_KEY = "BPushTestKey"') });
+    route.fulfill({ response: res, body: (await res.text()).replace(/PUSH_PUBLIC_KEY = "[^"]*"/, `PUSH_PUBLIC_KEY = "${key}"`) });
   });
-}
+};
 
 // A stand-in for the browser's push service, which needs Google's servers.
 function fakePushService(){
@@ -44,7 +45,7 @@ function seedStudent(){
 
 test('turning reminders on subscribes this browser with the student\'s sessions; off removes it', async ()=>{
   const { page, errors } = await openApp(browser, server.url, seedStudent(), {
-    initScript: fakePushService, beforeLoad: withPushKey,
+    initScript: fakePushService, beforeLoad: withPushKey(),
     localStorage:{ uneswa_last_student:'202100200' },
   });
   await page.waitForSelector('#notifToggle');
@@ -70,7 +71,7 @@ test('turning reminders on subscribes this browser with the student\'s sessions;
 test('without a push key the browser is not subscribed', async ()=>{
   const seed = seedStudent();
   const { page, errors } = await openApp(browser, server.url, seed, {
-    initScript: fakePushService,
+    initScript: fakePushService, beforeLoad: withPushKey(''),
     localStorage:{ uneswa_last_student:'202100200', uneswa_notif: JSON.stringify({ enabled:true, minutesBefore:10 }) },
   });
   await page.waitForSelector('#notifToggle');
@@ -81,7 +82,7 @@ test('without a push key the browser is not subscribed', async ()=>{
 });
 
 test('the service worker shows a pushed message as a notification', async ()=>{
-  const { page, context, errors } = await openApp(browser, server.url, v3Seed(), { serviceWorkers:'allow' });
+  const { page, context, errors } = await openApp(browser, server.url, v3Seed(), { serviceWorkers:'allow', beforeLoad: withPushKey('') });
   await context.grantPermissions(['notifications'], { origin: server.url.replace(/\/$/, '') });
   await page.evaluate(()=>navigator.serviceWorker.ready);
   const cdp = await context.newCDPSession(page);

@@ -7,6 +7,60 @@ export function sortSessions(sessions){
     WEEKDAYS.indexOf(a.day)-WEEKDAYS.indexOf(b.day) || (a.start_time||'').localeCompare(b.start_time||''));
 }
 
+function toMinutes(hhmm){
+  const m = /^(\d{1,2}):(\d{2})/.exec(hhmm || '');
+  return m ? Number(m[1])*60 + Number(m[2]) : null;
+}
+const hasVenue = v=>!!v && !/^\s*(tbc|tba|-|)\s*$/i.test(v);
+const sameVenue = (a, b)=>!hasVenue(a) || !hasVenue(b) || a.trim().toLowerCase() === b.trim().toLowerCase();
+/** Slots are stored one per hour (07:00-07:50, 08:00-08:50...), so a gap this small is still the same class. */
+export const MAX_SLOT_GAP_MIN = 10;
+
+/**
+ * Collapses the one-row-per-hour timetable into the classes a student actually attends.
+ * - rows that start at the same time on the same day for the same code are one class
+ *   (a "TBC" venue gives way to a real one);
+ * - back-to-back rows (12:00-12:50, 13:00-13:50) in the same venue become one block
+ *   12:00-13:50.
+ * Rows of different courses are never merged. Each block keeps every source row id in
+ * `ids`, so ticking a block still selects all of its rows, and `id` is the first row's id.
+ * Blocks come back in weekday, start-time order.
+ */
+export function mergeSessions(sessions){
+  const groups = new Map();
+  for(const s of sessions){
+    const key = `${s.programme_id||''}|${s.code}|${s.day}`;
+    if(!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(s);
+  }
+  const blocks = [];
+  for(const rows of groups.values()){
+    rows.sort((a,b)=>(toMinutes(a.start_time) ?? 0) - (toMinutes(b.start_time) ?? 0));
+    let cur = null;
+    for(const r of rows){
+      const start = toMinutes(r.start_time);
+      const end = toMinutes(r.end_time) ?? start;
+      const joins = cur && start != null && cur.endMin != null
+        && start - cur.endMin <= MAX_SLOT_GAP_MIN && sameVenue(cur.venue, r.venue);
+      if(joins){
+        cur.ids.push(r.id);
+        if(end != null && end > cur.endMin){ cur.endMin = end; cur.end_time = r.end_time || cur.end_time; }
+        if(!hasVenue(cur.venue) && hasVenue(r.venue)) cur.venue = r.venue;
+      }else{
+        cur = { ...r, ids:[r.id], endMin:end };
+        blocks.push(cur);
+      }
+    }
+  }
+  return sortSessions(blocks.map(({ endMin, ...b })=>b));
+}
+
+/** The module code's subject: its letters ("CHE301" -> "CHE"). */
+export function subjectOf(code){
+  const m = /^[A-Za-z]+/.exec(code || '');
+  return m ? m[0].toUpperCase() : '';
+}
+
 /**
  * Module search for the student picker.
  * By default only the chosen course is searched; `allCourses` widens it to every

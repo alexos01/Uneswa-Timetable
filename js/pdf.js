@@ -1,12 +1,14 @@
 import { DAYS, HOURS } from './config.js';
-import { moduleYear, progName, state, yearLabel } from './state.js';
+import { browsableModules, moduleYear, progName, state, yearLabel } from './state.js';
 import { toast } from './util.js';
 import { savePdf } from './platform.js';
-import { myExams, myModules } from './views/student.js';
+import { mergeSessions } from './lib/modules.js';
+import { myExams, mySessions } from './views/student.js';
 
 /** A landscape timetable: a week grid of `sessions` and, if any, a table of `exams`. */
 export function buildTimetablePdf({ title, subtitle, sessions, exams = [], examTitle = 'Exam schedule' }){
   const { jsPDF } = window.jspdf;
+  sessions = mergeSessions(sessions); // one entry per class, not per hour slot
   const doc = new jsPDF({ orientation: 'landscape' });
 
   // Header banner
@@ -82,7 +84,7 @@ export async function exportPdf(student){
   const doc = buildTimetablePdf({
     title: 'UNESWA Personal Timetable',
     subtitle: `${student.name || student.id}  ·  ${student.id}  ·  ${state.meta.semester || ''}`,
-    sessions: myModules(student), exams: myExams(student),
+    sessions: mySessions(student), exams: myExams(student),
   });
   await save(doc, `${(student.name||student.id).replace(/\s+/g,'-')}-timetable.pdf`);
 }
@@ -90,7 +92,7 @@ export async function exportPdf(student){
 /** Sessions (and exams) on a course, optionally one year: the official timetable for that class. */
 export function courseTimetable(programmeId, year){
   const inYear = m=>!year || String(moduleYear(m.code))===String(year);
-  const sessions = state.modules.filter(m=>m.programme_id===programmeId && inYear(m));
+  const sessions = browsableModules().filter(m=>m.programme_id===programmeId && inYear(m));
   const codes = new Set(sessions.map(m=>m.code));
   const exams = state.exams.filter(e=>e.programme_id===programmeId && codes.has(e.code))
     .sort((a,b)=>(a.exam_date||'').localeCompare(b.exam_date||''));

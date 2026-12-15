@@ -146,6 +146,11 @@
       return ch;
     },
     removeChannel(){},
+    storage: { from: bucket=>({
+      getPublicUrl: path=>({ data:{ publicUrl:`https://files.test/${bucket}/${path}` } }),
+      async upload(path){ window.__FAKE_LOG__.push({ upload:path }); return { data:{ path }, error:null }; },
+      async remove(paths){ window.__FAKE_LOG__.push({ remove:paths }); return { data:[], error:null }; },
+    }) },
     auth: {
       async getSession(){ return { data:{ session }, error:null }; },
       async getUser(){ return { data:{ user: session && session.user }, error:null }; },

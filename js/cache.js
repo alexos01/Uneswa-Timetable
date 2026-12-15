@@ -22,7 +22,7 @@ export async function saveSnapshot(){
       savedAt: state.loadedAt,
       caps: state.caps, campuses: state.campuses, meta: state.meta,
       faculties: state.faculties, programmes: state.programmes, modules: state.modules, exams: state.exams,
-      notices: state.notices, announcements: state.announcements,
+      notices: state.notices, announcements: state.announcements, documents: state.documents,
     });
   }
   if(s) await store.set(studentKey(s.id), s);
@@ -42,7 +42,7 @@ export async function restoreSnapshot(studentId){
   Object.assign(state, {
     caps: snap.caps, campuses: snap.campuses, campusId, meta: snap.meta,
     faculties: snap.faculties, programmes: snap.programmes, modules: snap.modules, exams: snap.exams,
-    notices: snap.notices, announcements: snap.announcements,
+    notices: snap.notices, announcements: snap.announcements, documents: snap.documents || [],
     offline: true, loadedAt: snap.savedAt,
   });
   if(student){ state.currentStudent = student; state.currentStudentId = student.id; }

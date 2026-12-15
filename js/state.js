@@ -1,17 +1,21 @@
+import { publicModules } from './lib/levels.js';
+
 /* App state */
 export const state = {
   faculties:[], programmes:[], modules:[], exams:[],
   meta:{semester:"Not set yet", updated_at:null, semester_version:1},
-  caps:{ campuses:false, notices:false, v3:false }, campuses:[], campusId:'',
-  session:null, staff:null, announcements:[], notices:[], loadedAt:null, offline:false, pendingSync:0,
+  caps:{ campuses:false, notices:false, v3:false, v4:false }, campuses:[], campusId:'',
+  session:null, staff:null, announcements:[], notices:[], documents:[], loadedAt:null, offline:false, pendingSync:0,
   currentStudentId:null, currentStudent:null, resetNotice:false,
-  pickFaculty:'', pickProgramme:'', pickYear:'', searchQuery:'', searchAllCourses:false,
+  pickLevel:'', pickFaculty:'', pickProgramme:'', pickYear:'', pickSubject:'', searchQuery:'', searchAllCourses:false,
   notif:{enabled:false, minutesBefore:10},
   tab:'student', adminTab:'faculties',
   aiImportFaculty:'', aiImportProgramme:'', aiImportKind:'modules', aiPages:[], aiPending:[], aiStatus:'', aiDebugRaw:[], aiPasteText:'',
   studentSearch:'', editingStudentId:null, students:[]
 };
 
+/** Modules a student may browse: those of approved programmes (never a group still waiting for approval). */
+export function browsableModules(){ return publicModules(state.modules, state.programmes); }
 export function progName(id){ const p = state.programmes.find(x=>x.id===id); return p? p.name : 'Unassigned'; }
 export function facName(id){ const f = state.faculties.find(x=>x.id===id); return f? f.name : 'No faculty'; }
 export function programmesInFaculty(facId){ return state.programmes.filter(p=>p.faculty_id===facId); }

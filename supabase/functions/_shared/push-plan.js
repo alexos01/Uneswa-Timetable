@@ -7,6 +7,7 @@
 
 export const TIME_ZONE = 'Africa/Mbabane';
 export const CHANGE_KINDS = ['late', 'cancelled', 'moved'];
+const SLOT_GAP_MIN = 10; // same as MAX_SLOT_GAP_MIN in js/lib/modules.js
 const KIND_LABEL = { test:'Test', cancelled:'Cancelled', moved:'Moved', extra:'Extra class', note:'Note', late:'Running late' };
 
 /** Date, weekday and minute of the day on the campus clock. */
@@ -87,11 +88,16 @@ export function dueReminders({ subs, modules, notices, now }){
     if(sub.reminders === false) continue;
     const lead = sub.minutes_before || 10;
     const seen = new Set();
+    const mine = (sub.module_ids || []).map(id=>byId.get(id)).filter(m=>m && m.day === clock.day);
+    // Timetable rows are one per hour, so the 2nd and 3rd hour of a long class are not new classes.
+    const continues = m=>mine.some(o=>o !== m && o.code === m.code && o.start_time !== m.start_time
+      && toMinutes(o.end_time) != null && toMinutes(m.start_time) - toMinutes(o.end_time) >= 0
+      && toMinutes(m.start_time) - toMinutes(o.end_time) <= SLOT_GAP_MIN);
     for(const id of sub.module_ids || []){
       const m = byId.get(id);
       if(!m || m.day !== clock.day) continue;
       let start = toMinutes(m.start_time);
-      if(start == null || seen.has(`${m.code}|${m.start_time}`)) continue;
+      if(start == null || seen.has(`${m.code}|${m.start_time}`) || continues(m)) continue;
       seen.add(`${m.code}|${m.start_time}`);
       const change = changeFor(m.code, m.start_time);
       if(change?.kind === 'cancelled') continue;

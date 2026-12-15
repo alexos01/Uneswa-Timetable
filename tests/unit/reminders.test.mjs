@@ -17,6 +17,15 @@ test('weekly reminders use Capacitor weekdays and skip duplicate rows', ()=>{
   assert.equal(r[1].body, 'Venue TBC · 07:00–07:50');
 });
 
+test('a class stored as hour slots gets one reminder once merged', async ()=>{
+  const { mergeSessions } = await import('../../js/lib/modules.js');
+  const hours = ['12:00','13:00','14:00'].map((s, i)=>({ id:`h${i}`, code:'CHE301', day:'Tuesday', start_time:s, end_time:s.replace(':00', ':50'), venue:'S.2.55', programme_id:'bsc' }));
+  const r = weeklyReminders(mergeSessions(hours), 10);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].body, 'S.2.55 · 12:00–14:50');
+  assert.equal(weeklyReminders(hours, 10).length, 3, 'unmerged rows would each fire');
+});
+
 test('a lead time past midnight moves to the previous day', ()=>{
   const [r] = weeklyReminders([{ id:'x', code:'EARLY', day:'Monday', start_time:'00:30' }], 60);
   assert.deepEqual([r.weekday, r.hour, r.minute], [1, 23, 30]); // Sunday 23:30
