@@ -72,5 +72,10 @@ export function renderTasks(student, { colors, codes }){
     b.onclick = go; input.onkeydown = e=>{ if(e.key === 'Enter'){ e.preventDefault(); go(); } };
   });
   card.querySelectorAll('[data-deltask]').forEach(b=>{ b.onclick = ()=>saveTasks(student, removeTask(student.tasks || [], b.dataset.deltask)); });
+  if(state.taskDraft !== undefined){
+    const draft = state.taskDraft; state.taskDraft = undefined;
+    const box = card.querySelector('#tkTitle');
+    if(box){ box.value = draft || ''; setTimeout(()=>box.focus(), 0); }
+  }
   return card;
 }

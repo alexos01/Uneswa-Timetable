@@ -55,3 +55,22 @@ test('the install manifest carries the optional PWA fields we support', ()=>{
   assert.deepEqual(m.file_handlers[0].accept['text/calendar'], ['.ics']);
   assert.equal(m.prefer_related_applications, false);
 });
+
+import { parseLaunch, protocolPage } from '../../js/lib/launch.js';
+test('protocol links, shared text and "new note" open the right page', ()=>{
+  assert.equal(protocolPage('web+uneswa:tasks'), 'tasks');
+  assert.equal(protocolPage('web+uneswa://exams'), 'exams');
+  assert.equal(protocolPage('web+uneswa:/Progress/'), 'progress');
+  assert.equal(protocolPage('web+uneswa:admin'), '');
+  assert.equal(protocolPage('https://evil.example/tasks'), '');
+  assert.equal(parseLaunch('?protocol=web%2Buneswa%3Asettings').page, 'settings');
+  const s = parseLaunch('?source=share&title=Read%20ch.%203&text=Read%20ch.%203%20for%20Monday&url=https%3A%2F%2Fx.example%2Fa');
+  assert.deepEqual([s.page, s.draft], ['tasks', 'Read ch. 3 for Monday https://x.example/a']);
+  assert.equal(parseLaunch('?source=share&text=' + 'x'.repeat(300)).draft.length, 100);
+  assert.equal(parseLaunch('?title=Hello').draft, '', 'only a real share fills the box');
+  assert.equal(parseLaunch('?page=tasks&new=1&source=note').page, 'tasks');
+  const m = JSON.parse(readFileSync('manifest.webmanifest', 'utf8'));
+  assert.equal(m.protocol_handlers[0].protocol, 'web+uneswa');
+  assert.equal(m.share_target.method, 'GET');
+  assert.ok(m.note_taking.new_note_url.includes('new=1'));
+});

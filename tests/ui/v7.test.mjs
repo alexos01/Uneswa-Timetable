@@ -281,3 +281,11 @@ test('dark mode: every text box on the page is dark, so typed text and hints are
     const c = getComputedStyle(e).backgroundColor.match(/\d+/g).map(Number); return (c[0] + c[1] + c[2]) / 3 > 100; }).map(e=>e.id || e.type));
   assert.deepEqual(bad, []);
 });
+
+test('sharing text to the app opens Tasks with the new task already typed', async ()=>{
+  const seed = seedFor();
+  const { page, errors } = await openApp(browser, server.url + '?source=share&title=Read%20chapter%203&text=for%20Monday', seed, { localStorage: signedInAs(seed, '202100123') });
+  await page.waitForSelector('#tkTitle');
+  assert.equal(await page.inputValue('#tkTitle'), 'Read chapter 3 for Monday');
+  assert.deepEqual(errors, []);
+});

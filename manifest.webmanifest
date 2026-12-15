@@ -123,5 +123,23 @@
       "launch_type": "single-client"
     }
   ],
-  "related_applications": []
+  "related_applications": [],
+  "protocol_handlers": [
+    {
+      "protocol": "web+uneswa",
+      "url": "./?protocol=%s"
+    }
+  ],
+  "share_target": {
+    "action": "./?source=share",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "note_taking": {
+    "new_note_url": "./?page=tasks&new=1&source=note"
+  }
 }

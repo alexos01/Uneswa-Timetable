@@ -22,8 +22,8 @@ test('the checkbox links to both pages', ()=>{
   assert.match(h, /id="x"/); assert.match(h, /terms\.html/); assert.match(h, /privacy\.html/);
 });
 test('parseLaunch accepts known values only', ()=>{
-  assert.deepEqual(parseLaunch('?tab=announcements&view=agenda&source=pwa'), { tab:'announcements', view:'agenda', page:'', source:'pwa' });
-  assert.deepEqual(parseLaunch('?tab=staff&view=hack'), { tab:'', view:'', page:'', source:'' });
+  assert.deepEqual(parseLaunch('?tab=announcements&view=agenda&source=pwa'), { tab:'announcements', view:'agenda', page:'', source:'pwa', draft:'' });
+  assert.deepEqual(parseLaunch('?tab=staff&view=hack'), { tab:'', view:'', page:'', source:'', draft:'' });
   assert.equal(parseLaunch('?page=tasks').page, 'tasks'); assert.equal(parseLaunch('?page=admin').page, '');
-  assert.deepEqual(parseLaunch(''), { tab:'', view:'', page:'', source:'' });
+  assert.deepEqual(parseLaunch(''), { tab:'', view:'', page:'', source:'', draft:'' });
 });

@@ -115,7 +115,8 @@ const savedOn = at=>new Date(at).toLocaleString('en-GB', { day:'numeric', month:
   { const launch = parseLaunch(location.search); // an installed app's shortcuts open a given tab or view
     if(launch.view) state.viewMode = launch.view;
     if(launch.tab) state.tab = launch.tab;
-    if(launch.page) state.page = launch.page; }
+    if(launch.page) state.page = launch.page;
+    if(launch.page === 'tasks') state.taskDraft = launch.draft; }
   const lastId = readLocal('uneswa_last_student');
   const show = ()=>{
     render();
