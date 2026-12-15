@@ -15,7 +15,7 @@
 const MOODLE_HOST = 'learn.uneswa.ac.sz';
 const MAX_BYTES = 2_000_000;
 
-/** The calendar address if it is exactly Moodle's link on the university's Moodle, else ''. */
+/** The calendar export address if it is exactly Moodle's export link on the university's Moodle, else ''. */
 function allowedMoodleUrl(input){
   try{
     const u = new URL(String(input || '').trim());
