@@ -13,12 +13,14 @@ const PX = 1; // pixels per minute
 const LAYER_LABEL = { classes:'Classes', study:'Study plan', exams:'Exams' };
 const KIND_CLASS = { class:'cell-mod', study:'cell-study', exam:'cell-exam' };
 
-export function renderWeekView({ student, classes, exams, studyEnabled }){
+export function renderWeekView({ student, classes, exams, tasks = [], studyEnabled, mode = 'week', colors = new Map() }){
   const wrap = document.createElement('div'); wrap.className = 'weekview';
   if(!state.weekMonday) state.weekMonday = isoOf(mondayOf(new Date()));
+  const dayMode = mode === 'day';
+  if(dayMode && !state.dayIso) state.dayIso = isoOf(new Date());
   const layerKeys = studyEnabled ? ['classes', 'study', 'exams'] : ['classes', 'exams'];
   const plan = ()=>student.study_plan || [];
-  const monday = ()=>dateOf(state.weekMonday);
+  const monday = ()=>dayMode ? mondayOf(dateOf(state.dayIso)) : dateOf(state.weekMonday);
 
   function draw(){
     const mon = monday();
@@ -27,7 +29,7 @@ export function renderWeekView({ student, classes, exams, studyEnabled }){
     const all = buildEvents({ classes, plan:plan(), exams, monday:mon });
     const shown = buildEvents({ classes, plan:plan(), exams, monday:mon, layers });
     const clash = clashingIds(all);
-    const days = weekDays(mon).filter((d, i)=>i < 5 || all.some(e=>e.day === d.name));
+    const days = weekDays(mon).filter((d, i)=>dayMode ? d.iso === state.dayIso : (i < 5 || all.some(e=>e.day === d.name)));
     const range = timeRange(shown, { min:7*60, max:(studyEnabled ? 19 : 18)*60 });
     const height = (range.to - range.from) * PX;
     const last = addDays(mon, 6);
@@ -35,14 +37,15 @@ export function renderWeekView({ student, classes, exams, studyEnabled }){
     const examCount = shown.filter(e=>e.kind === 'exam').length;
 
     wrap.innerHTML = `<div class="weektools">
-        <div class="row"><button class="btn small secondary" data-nav="-1" aria-label="Previous week">‹</button>
-          <button class="btn small secondary" data-nav="0">This week</button>
-          <button class="btn small secondary" data-nav="1" aria-label="Next week">›</button>
-          <b class="weeklabel">${esc(fmtDay(mon))} – ${esc(fmtDay(last))} ${last.getFullYear()}</b></div>
+        <div class="row"><button class="btn small secondary" data-nav="-1" aria-label="Previous ${dayMode ? 'day' : 'week'}">‹</button>
+          <button class="btn small secondary" data-nav="0">${dayMode ? 'Today' : 'This week'}</button>
+          <button class="btn small secondary" data-nav="1" aria-label="Next ${dayMode ? 'day' : 'week'}">›</button>
+          <b class="weeklabel">${dayMode ? esc(dateOf(state.dayIso).toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'short', year:'numeric' })) : `${esc(fmtDay(mon))} – ${esc(fmtDay(last))} ${last.getFullYear()}`}</b></div>
         <div class="row">${exams.length ? '<button class="btn small secondary" data-nextexam>Next exam</button>' : ''}
           ${layerKeys.map(k=>`<label class="layer layer-${k}"><input type="checkbox" data-layer="${k}" ${layers[k] ? 'checked' : ''}> ${LAYER_LABEL[k]}</label>`).join('')}</div>
       </div>
-      <div class="tablewrap"><table class="grid weekgrid"><thead><tr><th class="timecol">Time</th>${days.map(d=>`<th>${d.name}<span class="daynum">${d.date.getDate()} ${d.date.toLocaleDateString('en-GB', { month:'short' })}</span></th>`).join('')}</tr></thead>
+      <div class="tablewrap"><table class="grid weekgrid${dayMode ? ' dayview' : ''}"><thead><tr><th class="timecol">Time</th>${days.map(d=>{ const due = tasks.filter(t=>!t.done && t.due === d.iso);
+          return `<th>${d.name}<span class="daynum">${d.date.getDate()} ${d.date.toLocaleDateString('en-GB', { month:'short' })}</span>${due.map(t=>`<span class="duechip" title="Due: ${esc(t.title)}">Due · ${esc(t.title)}</span>`).join('')}</th>`; }).join('')}</tr></thead>
         <tbody><tr><td class="timecol" style="height:${height}px;position:relative;padding:0;">${hourLabels(range, height)}</td>
           ${days.map(d=>`<td class="daycol" data-day="${d.name}" style="height:${height}px;background-size:100% ${60*PX}px;"></td>`).join('')}</tr></tbody></table></div>
       <div class="grid-note">${studyEnabled ? 'Drag a green study block to move it, pull its bottom edge to stretch it, or click it to add a note. Click an empty spot to add one.' : ''}
@@ -76,6 +79,7 @@ export function renderWeekView({ student, classes, exams, studyEnabled }){
     el.style.left = `calc(${e.lane / e.lanes * 100}% + 1px)`;
     el.style.width = `calc(${100 / e.lanes}% - 3px)`;
     const times = `${fmt(e.start)}–${fmt(e.end)}`;
+    if(e.kind === 'class'){ const c = colors.get(e.title); if(c){ el.style.background = c.bg; el.style.borderColor = c.line; el.style.borderLeft = `4px solid ${c.line}`; } }
     if(e.kind === 'class') el.innerHTML = `<b>${esc(e.title)}</b>${esc(times)} · ${esc(e.sub)}${e.extra ? `<br><span class="muted">${esc(e.extra)}</span>` : ''}`;
     else if(e.kind === 'exam') el.innerHTML = `<b>${esc(e.title)} exam</b>${esc(times)}<br>${esc(e.sub)}`;
     else {
@@ -98,7 +102,8 @@ export function renderWeekView({ student, classes, exams, studyEnabled }){
     wrap.querySelectorAll('[data-nav]').forEach(b=>{
       b.onclick = ()=>{
         const n = Number(b.dataset.nav);
-        state.weekMonday = n === 0 ? isoOf(mondayOf(new Date())) : isoOf(addDays(monday(), 7 * n));
+        if(dayMode) state.dayIso = n === 0 ? isoOf(new Date()) : isoOf(addDays(dateOf(state.dayIso), n));
+        else state.weekMonday = n === 0 ? isoOf(mondayOf(new Date())) : isoOf(addDays(monday(), 7 * n));
         draw();
       };
     });
@@ -106,7 +111,7 @@ export function renderWeekView({ student, classes, exams, studyEnabled }){
     if(ne) ne.onclick = ()=>{
       const today = isoOf(new Date());
       const e = exams.find(x=>x.exam_date >= today) || exams[0];
-      if(e?.exam_date){ state.weekMonday = isoOf(mondayOf(dateOf(e.exam_date))); state.weekLayers = { ...state.weekLayers, exams:true }; draw(); }
+      if(e?.exam_date){ state.weekMonday = isoOf(mondayOf(dateOf(e.exam_date))); state.dayIso = e.exam_date; state.weekLayers = { ...state.weekLayers, exams:true }; draw(); }
     };
     wrap.querySelectorAll('[data-layer]').forEach(c=>{
       c.onchange = ()=>{ state.weekLayers = { ...state.weekLayers, [c.dataset.layer]: c.checked }; draw(); };

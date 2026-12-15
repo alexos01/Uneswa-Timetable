@@ -192,7 +192,7 @@ export async function saveStudent(student){
   const row = { ...student };
   if(state.caps.campuses) row.campus_id = row.campus_id || state.campusId;
   else delete row.campus_id;
-  if(!state.caps.v5) delete row.study_plan; // the column arrives with migration 005; until then the plan stays on the device
+  if(!state.caps.v5){ delete row.study_plan; delete row.tasks; } // the columns arrive with migration 005; until then they stay on the device
   if(!state.offline){
     const { data, error, signedOut } = await saveOwnRecord(sb, row);
     if(signedOut){ studentSignedOut(); return null; }

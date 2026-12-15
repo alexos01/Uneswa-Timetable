@@ -224,3 +224,65 @@ test('study plan: a block that overlaps a class is marked', async ()=>{
   assert.equal(await page.locator('.cell-study .clashtag').count(), 1);
   assert.deepEqual(errors, []);
 });
+
+// Diary views: Today card, Day / Month / Agenda, tasks.
+const iso = d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const inDays = n=>{ const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
+
+test('tasks: add, see it on Today and in the agenda, overdue grouping, tick it off', async ()=>{
+  const { page, errors } = await openApp(browser, server.url, examSeed());
+  await studentSignIn(page); await pickCsc111(page);
+  await page.fill('#tkTitle', 'Lab report'); await page.selectOption('#tkCode', 'CSC111'); await page.fill('#tkDue', inDays(1));
+  await page.click('#tkAdd');
+  await page.waitForSelector('#tkList [data-task]');
+  assert.match(await page.textContent('#tkList'), /Lab report.*CSC111.*Due tomorrow/s);
+  assert.match(await page.textContent('.todaycard'), /Due soon[\s\S]*Lab report[\s\S]*Due tomorrow/);
+  assert.match(await page.textContent('.todaycard'), /Next exam[\s\S]*In \d+ days[\s\S]*CSC111/);
+  assert.equal((await tables(page)).students[0].tasks.length, 1);
+
+  await page.click('[data-mode=agenda]');
+  assert.match(await page.textContent('.agenda'), /Lab report/);
+  await page.click('[data-mode=week]');
+
+  await page.fill('#tkTitle', 'Read chapter 2'); await page.fill('#tkDue', inDays(-2)); await page.click('#tkAdd');
+  await page.waitForSelector('.taskgroup.overdue');
+  assert.match(await page.textContent('.taskgroup.overdue'), /Overdue by 2 days/);
+
+  await page.locator('[data-task]', { hasText:'Lab report' }).locator('[data-done]').check();
+  await page.waitForFunction(()=>window.__FAKE_TABLES__.students[0].tasks.find(t=>t.title === 'Lab report').done === true);
+  assert.equal((await tables(page)).students[0].tasks.find(t=>t.title === 'Lab report').progress, 100);
+  assert.doesNotMatch(await page.textContent('.todaycard'), /Lab report/, 'finished tasks leave Today');
+  assert.deepEqual(errors, []);
+});
+
+test('views: Day, Month (click a day) and Agenda switch without losing the timetable', async ()=>{
+  const { page, errors } = await openApp(browser, server.url, examSeed());
+  await studentSignIn(page); await pickCsc111(page);
+  assert.equal(await page.getAttribute('[data-mode=week]', 'aria-selected'), 'true');
+  await page.click('[data-mode=month]');
+  assert.equal(await page.locator('.mday').count() % 7, 0);
+  assert.ok(await page.locator('.mday.today').count() === 1);
+  await page.click('.mday.today');
+  await page.waitForSelector('table.dayview');
+  assert.equal(await page.locator('table.dayview th').count(), 2, 'the time column and one day');
+  assert.match(await page.textContent('.weeklabel'), new RegExp(String(new Date().getFullYear())));
+  await page.click('[data-nav="1"]');
+  assert.equal(await page.locator('table.dayview th').count(), 2);
+  await page.click('[data-mode=agenda]');
+  assert.ok(await page.locator('.agrow').count() >= 1, 'classes repeat every week so the agenda has entries');
+  await page.click('[data-mode=week]');
+  assert.ok(await page.locator('table.weekgrid th').count() >= 6);
+  assert.deepEqual(errors, []);
+});
+
+test('subjects get their own colour in the timetable', async ()=>{
+  const { page, errors } = await openApp(browser, server.url, v5Seed());
+  await studentSignIn(page);
+  await page.selectOption('#facSel', 'fac-sci'); await page.selectOption('#progSel', 'prog-bsc-cs');
+  for(const c of ['CSC111', 'CSC211']) await page.locator('#modList .modrow', { hasText:c }).locator('input').check();
+  await page.waitForSelector('.cell-mod');
+  const colours = await page.$$eval('.cell-mod', els=>Object.fromEntries(els.map(e=>[e.querySelector('b').textContent, e.style.background])));
+  assert.notEqual(colours.CSC111, colours.CSC211);
+  assert.ok(colours.CSC111 && colours.CSC211);
+  assert.deepEqual(errors, []);
+});

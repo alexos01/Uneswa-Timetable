@@ -198,3 +198,38 @@ table.weekgrid td.daycol{position:relative;padding:0;width:auto;
 .spdialog{border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;max-width:min(420px,92vw);width:100%;box-shadow:0 18px 50px rgba(19,41,32,.3);}
 .spdialog::backdrop{background:rgba(19,41,32,.4);}
 .spdialog h3{margin:0 0 10px;}
+
+table.weekgrid.dayview{min-width:0;}
+.duechip{display:block;margin-top:3px;font-weight:600;font-size:10px;color:var(--forest-deep);background:#E3ECE6;border-radius:4px;padding:1px 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+
+/* Diary-style views: tabs, Today card, month, agenda, tasks */
+.viewtabs{display:inline-flex;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px;margin-bottom:12px;gap:2px;}
+.viewtabs button{border:0;background:transparent;padding:5px 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ink-soft);}
+.viewtabs button.active{background:var(--forest);color:#fff;}
+.todaycard{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px 22px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:18px;}
+.todaycard h3{margin:0 0 8px;font-size:15px;color:var(--forest-deep);}
+.tcrow{display:flex;gap:10px;align-items:flex-start;border-left:4px solid var(--line);padding:4px 0 4px 10px;margin-bottom:6px;font-size:13px;}
+.tcrow.live{background:var(--mustard-soft);border-radius:0 8px 8px 0;}
+.tcrow.task{border-left-color:var(--forest);cursor:pointer;} .tcrow.late .muted{color:var(--terracotta);font-weight:700;}
+.tctime{font-variant-numeric:tabular-nums;min-width:44px;font-weight:700;font-size:12.5px;}
+.tag.now{background:var(--terracotta);color:#fff;}
+.examcount .bignum{font-family:var(--font-display);font-size:30px;font-weight:700;color:var(--terracotta);line-height:1.1;}
+.monthgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;}
+.monthgrid .mh{text-align:center;font-size:11px;font-weight:700;color:var(--ink-soft);padding:4px 0;}
+.mday{min-height:78px;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:5px;display:flex;flex-direction:column;gap:2px;font-size:10.5px;}
+.mday.out{opacity:.45;} .mday.today{border-color:var(--forest);box-shadow:inset 0 0 0 1px var(--forest);}
+.mday:hover{background:var(--paper);}
+.mday .dnum{font-weight:700;font-size:12.5px;}
+.mk{border-radius:4px;padding:0 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.mk.exam{background:var(--terracotta-soft);color:#5B2411;font-weight:700;} .mk.task{background:#E3ECE6;color:var(--forest-deep);font-weight:700;} .mk.cls{background:var(--mustard-soft);}
+.agday{margin-bottom:12px;} .aghead{font-family:var(--font-display);font-weight:700;color:var(--forest-deep);margin-bottom:4px;}
+.agrow{display:flex;gap:12px;align-items:center;border-left:4px solid var(--line);background:var(--panel);border:1px solid var(--line);border-left-width:4px;border-radius:8px;padding:7px 10px;margin-bottom:5px;font-size:13px;}
+.agtime{min-width:86px;font-variant-numeric:tabular-nums;font-weight:700;font-size:12.5px;} .agmain{flex:1;}
+.taskgroup{margin-bottom:10px;} .tghead{font-weight:700;font-size:12.5px;color:var(--ink-soft);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em;}
+.taskgroup.overdue .tghead{color:var(--terracotta);}
+.taskrow{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);}
+.taskrow.done .tasktitle{text-decoration:line-through;opacity:.6;} .taskmain{flex:1;min-width:0;}
+.tasktitle{font-weight:700;font-size:14px;} .taskrow .meta{font-size:12.5px;color:var(--ink-soft);} .taskrow .meta.late{color:var(--terracotta);font-weight:700;}
+.progressrow{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-soft);margin-top:4px;} .progressrow input{flex:1;max-width:200px;accent-color:var(--forest);}
+.subjchip{display:inline-block;font-size:11px;font-weight:700;border:1px solid;border-radius:5px;padding:0 6px;margin-left:4px;}
+@media (max-width:700px){.mday{min-height:58px;} .mk{font-size:9.5px;}}

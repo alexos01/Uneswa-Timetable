@@ -14,7 +14,10 @@ import { browsableModules, facName, moduleYear, progName, state, yearLabel } fro
 import { KIND_LABEL, LEVELS, OTHER_GROUPS, facultyChoices, isGroup, kindOf, levelCounts, programmesFor } from '../lib/levels.js';
 import { esc, toast } from '../util.js';
 import { renderStudyPlan } from './study-plan.js';
-import { renderWeekView } from './week-view.js';
+import { renderPlanner } from './planner.js';
+import { renderToday } from './today.js';
+import { renderTasks } from './tasks.js';
+import { colorsFor } from '../lib/subjects.js';
 import { examsFor } from '../lib/weekview.js';
 import { renderOfficialDocuments } from './documents.js';
 import { mergeSessions, searchModules, sortSessions, subjectOf } from '../lib/modules.js';
@@ -253,6 +256,12 @@ export function renderStudent(){
       <div class="subd">Pick your faculty and course below and your week fills in.</div>`;
   }
   wrap.appendChild(banner);
+  {
+    const mods = mySessions(student), colors = colorsFor(mods.map(m=>m.code));
+    if(mods.length || myExams(student).length || (state.caps.v5 && (student.tasks || []).length)){
+      wrap.appendChild(renderToday({ student, classes:mods, exams:myExams(student), tasks:state.caps.v5 ? (student.tasks || []) : [], plan:student.study_plan || [], colors, tasksEnabled:state.caps.v5 }));
+    }
+  }
 
   const grid2=document.createElement('div'); grid2.className='grid2';
 
@@ -298,7 +307,11 @@ export function renderStudent(){
   }
   right.appendChild(renderWeekGrid(student));
   right.appendChild(renderExamsCard(student));
-  if(state.caps.v5) right.appendChild(renderStudyPlan(student));
+  if(state.caps.v5){
+    const mods = mySessions(student);
+    right.appendChild(renderTasks(student, { colors:colorsFor(mods.map(m=>m.code)), codes:[...new Set(mods.map(m=>m.code))].sort() }));
+    right.appendChild(renderStudyPlan(student));
+  }
   const officialDocs = renderOfficialDocuments();
   if(officialDocs) right.appendChild(officialDocs);
   grid2.appendChild(right);
@@ -497,7 +510,8 @@ export function renderWeekGrid(student){
   const mods = mySessions(student); // a 3-hour class is one entry in its first hour, not three
   card.innerHTML = `<h2><span class="htitle">Weekly timetable</span>${mods.length ? ' <span class="row"><button class="btn small secondary" id="exportIcsBtn">Add to calendar</button><button class="btn small terracotta" id="exportPdfBtn">Export PDF</button></span>' : ''}</h2>`;
   if(mods.length===0){ card.appendChild(Object.assign(document.createElement('div'),{className:'empty-state',textContent:'Your week fills in as you add modules.'})); return card; }
-  card.appendChild(renderWeekView({ student, classes:mods, exams:myExams(student), studyEnabled:state.caps.v5 }));
+  const colors = colorsFor(mods.map(m=>m.code));
+  card.appendChild(renderPlanner({ student, classes:mods, exams:myExams(student), tasks:state.caps.v5 ? (student.tasks || []) : [], studyEnabled:state.caps.v5, colors }));
   setTimeout(()=>{
     document.getElementById('exportPdfBtn').onclick = ()=>exportPdf(student);
     document.getElementById('exportIcsBtn').onclick = ()=>exportCalendar(student);
