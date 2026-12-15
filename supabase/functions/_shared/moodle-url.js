@@ -1,5 +1,6 @@
 // Which addresses the moodle-calendar Edge Function will fetch. Plain JavaScript with no Deno
 // or Node APIs, so tests can import it. It must agree with cleanMoodleUrl() in js/lib/moodle.js.
+// --- shared start
 export const MOODLE_HOST = 'learn.uneswa.ac.sz';
 export const MAX_BYTES = 2_000_000;
 
@@ -14,3 +15,4 @@ export function allowedMoodleUrl(input){
   }catch{ return ''; }
 }
 export const looksLikeCalendar = text=>/^\s*BEGIN:VCALENDAR/i.test(text || '');
+// --- shared end

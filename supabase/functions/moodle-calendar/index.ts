@@ -1,3 +1,4 @@
+// @ts-nocheck  (plain JavaScript helpers are shared with the unit tests, so they carry no type annotations)
 // moodle-calendar: fetches a student's calendar export from the university's Moodle and returns it.
 //
 // A browser cannot read learn.uneswa.ac.sz directly (Moodle sends no CORS headers), so the app asks
@@ -5,8 +6,27 @@
 // learn.uneswa.ac.sz; redirects are not followed and the answer is capped, so the function cannot be
 // pointed at anything else. The address contains the student's calendar token, so it is never logged.
 //
-// POST { url } -> { ics } or { error }.  Deploy: supabase functions deploy moodle-calendar
-import { MAX_BYTES, allowedMoodleUrl, looksLikeCalendar } from '../_shared/moodle-url.js';
+// POST { url } -> { ics } or { error }.
+// Deploy: Edge Functions -> Deploy a new function, name it exactly `moodle-calendar`, paste this file, Deploy.
+// Or from a terminal: supabase functions deploy moodle-calendar
+// Self-contained on purpose: it can be pasted into the Supabase dashboard's function editor as one file.
+// The block between the markers is kept identical to ../_shared/moodle-url.js by a test.
+// --- shared start
+const MOODLE_HOST = 'learn.uneswa.ac.sz';
+const MAX_BYTES = 2_000_000;
+
+/** The calendar address if it is exactly Moodle's link on the university's Moodle, else ''. */
+function allowedMoodleUrl(input){
+  try{
+    const u = new URL(String(input || '').trim());
+    if(u.protocol !== 'https:' || u.hostname !== MOODLE_HOST || u.port || u.username || u.password) return '';
+    if(u.pathname !== '/calendar/export_execute.php') return '';
+    if(!u.searchParams.get('userid') || !u.searchParams.get('authtoken')) return '';
+    return u.toString();
+  }catch{ return ''; }
+}
+const looksLikeCalendar = text=>/^\s*BEGIN:VCALENDAR/i.test(text || '');
+// --- shared end
 
 const CORS = {
   'access-control-allow-origin': '*',

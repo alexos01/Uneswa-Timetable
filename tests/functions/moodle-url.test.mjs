@@ -30,3 +30,12 @@ test('only a calendar answer is passed on', ()=>{
   assert.equal(looksLikeCalendar('<html>Log in</html>'), false);
   assert.equal(looksLikeCalendar(''), false);
 });
+
+test('the function file carries the same address check as the shared module', async ()=>{
+  const { readFileSync } = await import('node:fs');
+  const block = t=>t.replace(/\r\n/g, '\n').split('// --- shared start\n')[1].split('// --- shared end')[0].replace(/^export /gm, '').trim();
+  const shared = readFileSync('supabase/functions/_shared/moodle-url.js', 'utf8');
+  const fn = readFileSync('supabase/functions/moodle-calendar/index.ts', 'utf8');
+  assert.equal(block(fn), block(shared));
+  assert.ok(!/from '\.\.\/_shared/.test(fn), 'one file, so it can be pasted into the dashboard');
+});
