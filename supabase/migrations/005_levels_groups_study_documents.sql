@@ -1,11 +1,11 @@
--- 004_levels_groups_study_documents.sql
+-- 005_levels_groups_study_documents.sql
 -- 1. Study levels (certificate ... PhD, IDE) on every programme.
 -- 2. Extra groups and staff timetables that lecturers, class reps and admins can add.
 --    Staff submissions stay hidden from students until a campus admin approves them,
 --    and every module in such a timetable must name its lecturer.
 -- 3. A personal study plan on each student record.
 -- 4. Official released PDF timetables (composite, room, class, exam), kept in Storage.
--- Requires 001, 002 and 003.
+-- Requires 001 to 004.
 --
 -- Run once in the Supabase dashboard: SQL Editor -> New query -> paste -> Run.
 -- Safe to run again.
@@ -168,7 +168,7 @@ end $$;
 
 -- 5. Schema version ---------------------------------------------------------------------
 create or replace function public.app_schema_version() returns int
-language sql immutable as $$ select 4 $$;
+language sql immutable as $$ select 5 $$;
 grant execute on function public.app_schema_version() to anon, authenticated;
 
 commit;

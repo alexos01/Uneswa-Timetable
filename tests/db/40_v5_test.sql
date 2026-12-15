@@ -1,4 +1,4 @@
--- Assertions for migration 004: levels, group and staff timetables with approval,
+-- Assertions for migration 005: levels, group and staff timetables with approval,
 -- study plan, official documents. Runs after 10 and 20 and reuses t_expect().
 \set ON_ERROR_STOP on
 
@@ -7,7 +7,7 @@
 \set lect   '''00000000-0000-0000-0000-00000000000d'''
 \set nobody '''00000000-0000-0000-0000-00000000000e'''
 
-select public.t_expect('schema version is 4', null, $q$select 1 where public.app_schema_version() = 4$q$, 'rows:1');
+select public.t_expect('schema version is 5', null, $q$select 1 where public.app_schema_version() = 5$q$, 'rows:1');
 
 -- 1. Levels are worked out from programme names (the same statements the migration runs).
 insert into public.programmes (name, campus_id) values

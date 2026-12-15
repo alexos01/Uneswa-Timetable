@@ -1,5 +1,5 @@
 // Proposing a student-group or staff timetable. Pure helpers, unit tested.
-// The rules mirror migration 004: a proposal starts pending, has no faculty, and every
+// The rules mirror migration 005: a proposal starts pending, has no faculty, and every
 // session names its lecturer.
 import { WEEKDAYS } from './modules.js';
 

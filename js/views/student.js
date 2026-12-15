@@ -159,11 +159,11 @@ export function renderStudent(){
   const grid2=document.createElement('div'); grid2.className='grid2';
 
   const left=document.createElement('div');
-  let step = 1; // the picker's numbered steps; Level only exists once migration 004 is run
+  let step = 1; // the picker's numbered steps; Level only exists once migration 005 is run
   left.innerHTML = `
     <div class="card">
       <h2><span class="htitle">Add your modules</span></h2>
-      ${state.caps.v4 ? `<div class="field"><label for="levelSel"><span class="stepnum">${step++}</span>Level (certificate, degree, IDE, postgraduate, master's, PhD)</label>
+      ${state.caps.v5 ? `<div class="field"><label for="levelSel"><span class="stepnum">${step++}</span>Level (certificate, degree, IDE, postgraduate, master's, PhD)</label>
         <select id="levelSel">${levelOptionsHtml()}</select></div>` : ''}
       <div class="field"><label for="facSel"><span class="stepnum">${step++}</span>Faculty</label>
         <select id="facSel"><option value="">Choose a faculty…</option>${facultyOptionsHtml()}</select></div>
@@ -199,7 +199,7 @@ export function renderStudent(){
   }
   right.appendChild(renderWeekGrid(student));
   right.appendChild(renderExamsCard(student));
-  if(state.caps.v4) right.appendChild(renderStudyPlan(student));
+  if(state.caps.v5) right.appendChild(renderStudyPlan(student));
   const officialDocs = renderOfficialDocuments();
   if(officialDocs) right.appendChild(officialDocs);
   grid2.appendChild(right);

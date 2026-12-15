@@ -74,10 +74,10 @@ export function v3Seed(){
   return s;
 }
 
-/** After migration 004: levels, groups and staff timetables, study plan, official PDFs. */
-export function v4Seed(){
+/** After migration 005: levels, groups and staff timetables, study plan, official PDFs. */
+export function v5Seed(){
   const s = v3Seed();
-  s.schemaVersion = 4;
+  s.schemaVersion = 5;
   const t = s.tables;
   t.programmes.forEach(p=>{ p.level = 'undergraduate'; p.kind = 'course'; p.status = 'approved'; });
   t.programmes.push(

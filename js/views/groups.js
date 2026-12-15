@@ -17,7 +17,7 @@ const sessionLine = s=>`${s.code} · ${s.day.slice(0,3)} ${s.start_time}${s.end_
 /** Staff: propose a group or staff timetable, and manage the ones you proposed. */
 export function renderMyGroups(){
   const wrap = document.createElement('div');
-  if(!state.caps.v4) return wrap;
+  if(!state.caps.v5) return wrap;
   const mine = state.programmes.filter(p=>p.created_by === state.session.user.id && kindOf(p) !== 'course');
 
   const form = document.createElement('div'); form.className = 'card';
@@ -95,8 +95,8 @@ function wireGroup(root, p){
 /** Admin: approve or reject what staff proposed. */
 export function renderAdminApprovals(){
   const card = document.createElement('div'); card.className = 'card';
-  if(!state.caps.v4){
-    card.innerHTML = `<div class="infobox">Groups and staff timetables switch on once <code>supabase/migrations/004_levels_groups_study_documents.sql</code> has been run in the Supabase SQL editor.</div>`;
+  if(!state.caps.v5){
+    card.innerHTML = `<div class="infobox">Groups and staff timetables switch on once <code>supabase/migrations/005_levels_groups_study_documents.sql</code> has been run in the Supabase SQL editor.</div>`;
     return card;
   }
   const pending = pendingProposals(state.programmes);

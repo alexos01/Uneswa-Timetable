@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, launch, openApp, tables } from './helpers.mjs';
-import { campusSeed, v4Seed } from './fixtures.mjs';
+import { campusSeed, v5Seed } from './fixtures.mjs';
 
 let server, browser;
 before(async ()=>{ server = await startServer(); browser = await launch(); });
@@ -16,7 +16,7 @@ async function staffSignIn(page, email, tab='#tab-staff'){
   await page.click('#adminGoBtn'); await page.waitForSelector('#signOutBtn');
 }
 
-test('before migration 004 there is no level picker, study plan or PDF list', async ()=>{
+test('before migration 005 there is no level picker, study plan or PDF list', async ()=>{
   const { page, errors } = await openApp(browser, server.url, campusSeed());
   await studentSignIn(page);
   assert.equal(await page.locator('#levelSel').count(), 0);
@@ -26,7 +26,7 @@ test('before migration 004 there is no level picker, study plan or PDF list', as
 });
 
 test('student filters by level and sees only approved groups', async ()=>{
-  const { page, errors } = await openApp(browser, server.url, v4Seed());
+  const { page, errors } = await openApp(browser, server.url, v5Seed());
   await studentSignIn(page);
   await page.selectOption('#levelSel', 'diploma');
   assert.deepEqual(await page.locator('#facSel option').allTextContents(), ['Choose a faculty…', 'Faculty of Science and Engineering']);
@@ -41,7 +41,7 @@ test('student filters by level and sees only approved groups', async ()=>{
 });
 
 test('study plan: add a block, see the clash with a class, remove it, and it is saved', async ()=>{
-  const seed = v4Seed();
+  const seed = v5Seed();
   const { page, errors } = await openApp(browser, server.url, seed);
   await studentSignIn(page);
   await page.selectOption('#facSel', 'fac-sci'); await page.selectOption('#progSel', 'prog-bsc-cs');
@@ -63,7 +63,7 @@ test('study plan: add a block, see the clash with a class, remove it, and it is 
 });
 
 test('student sees this campus\'s official PDFs only', async ()=>{
-  const { page, errors } = await openApp(browser, server.url, v4Seed());
+  const { page, errors } = await openApp(browser, server.url, v5Seed());
   await studentSignIn(page);
   const card = await page.textContent('#officialDocs');
   assert.match(card, /Semester 1 composite/); assert.match(card, /2\.0 MB/);
@@ -73,7 +73,7 @@ test('student sees this campus\'s official PDFs only', async ()=>{
 });
 
 test('lecturer proposes a group, adds a session that must name a lecturer', async ()=>{
-  const { page, errors } = await openApp(browser, server.url, v4Seed());
+  const { page, errors } = await openApp(browser, server.url, v5Seed());
   await staffSignIn(page, 'lect@test.local', '#tab-lecturer');
   await page.waitForSelector('#grCreate');
   await page.fill('#grName', 'Physics tutorials'); await page.selectOption('#grKind', 'group');
@@ -95,7 +95,7 @@ test('lecturer proposes a group, adds a session that must name a lecturer', asyn
 });
 
 test('campus admin approves a waiting group and rejects nothing else', async ()=>{
-  const { page, errors } = await openApp(browser, server.url, v4Seed());
+  const { page, errors } = await openApp(browser, server.url, v5Seed());
   await staffSignIn(page, 'kadmin@test.local');
   await page.click('[data-t="groups"]');
   await page.waitForSelector('[data-approve]');
@@ -107,7 +107,7 @@ test('campus admin approves a waiting group and rejects nothing else', async ()=
 });
 
 test('campus admin uploads and deletes an official PDF', async ()=>{
-  const { page, errors } = await openApp(browser, server.url, v4Seed());
+  const { page, errors } = await openApp(browser, server.url, v5Seed());
   await staffSignIn(page, 'kadmin@test.local');
   await page.click('[data-t="documents"]');
   await page.waitForSelector('#docUpload');

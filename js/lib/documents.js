@@ -6,7 +6,7 @@ export const DOC_KINDS = [
   { id:'exam',      label:'Exam timetable' },
 ];
 export const DOC_LABEL = Object.fromEntries(DOC_KINDS.map(k=>[k.id, k.label]));
-export const MAX_PDF_BYTES = 25 * 1024 * 1024; // matches the bucket limit in migration 004
+export const MAX_PDF_BYTES = 25 * 1024 * 1024; // matches the bucket limit in migration 005
 
 /** Error message for a file picked for upload, or ''. */
 export function validatePdf(file){

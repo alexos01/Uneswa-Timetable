@@ -10,7 +10,7 @@ const urlFor = path=>sb ? sb.storage.from(BUCKET).getPublicUrl(path).data.public
 /* Student side: the official PDFs the university released, newest first. */
 export function renderOfficialDocuments(){
   const groups = groupDocuments(state.documents);
-  if(!state.caps.v4 || !groups.length) return null;
+  if(!state.caps.v5 || !groups.length) return null;
   const card = document.createElement('div'); card.className = 'card'; card.id = 'officialDocs';
   card.innerHTML = `<h2><span class="htitle">Official timetables</span></h2>
     <div class="muted" style="margin-bottom:8px;">The PDFs released by the university. Needs a connection to open.</div>` +
@@ -24,8 +24,8 @@ export function renderOfficialDocuments(){
 /* Admin side: upload, list and remove the PDFs of the campus. */
 export function renderAdminDocuments(){
   const card = document.createElement('div'); card.className = 'card';
-  if(!state.caps.v4){
-    card.innerHTML = `<div class="infobox">Official PDFs switch on once <code>supabase/migrations/004_levels_groups_study_documents.sql</code> has been run in the Supabase SQL editor.</div>`;
+  if(!state.caps.v5){
+    card.innerHTML = `<div class="infobox">Official PDFs switch on once <code>supabase/migrations/005_levels_groups_study_documents.sql</code> has been run in the Supabase SQL editor.</div>`;
     return card;
   }
   card.innerHTML = `<h2><span class="htitle">Official PDF timetables</span> <span class="pill">${state.documents.length}</span></h2>

@@ -2,7 +2,7 @@
 //
 // Every programme has a level. A programme can also be a student group or a staff
 // member's timetable ("kind"), and staff-proposed ones are hidden until approved
-// ("status"). Rows from before migration 004 have none of these fields, which reads as
+// ("status"). Rows from before migration 005 have none of these fields, which reads as
 // an approved undergraduate course.
 
 export const LEVELS = [
