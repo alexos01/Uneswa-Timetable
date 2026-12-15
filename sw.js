@@ -106,6 +106,7 @@ const APP_FILES = [
   'icons/icon-512.png',
   'icons/icon-maskable-192.png',
   'icons/icon-maskable-512.png',
+  'img/uneswa/crest.png',
   'img/uneswa/distance.jpg',
   'img/uneswa/hero.jpg',
   'img/uneswa/postgraduate.jpg',

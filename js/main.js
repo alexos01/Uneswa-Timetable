@@ -14,6 +14,7 @@ import { goToPage, initPageRouting } from './views/subnav.js';
 import { showConsent } from './views/consent.js';
 import { loadRequestCount } from './views/admin-requests.js';
 import { homeTabFor } from './lib/workspaces.js';
+import { openCalendarFile } from './views/moodle.js';
 
 function readLocal(key){ try{ return localStorage.getItem(key); }catch{ return null; } }
 
@@ -179,4 +180,9 @@ document.addEventListener('timetable:changed', ()=>{
   renderStatus();
   saveSnapshot(); // the campus copy is only rewritten after a fresh load
   if(!state.offline && !state.syncing) keepPdfOnDevice();
+});
+
+// Installed app: double-clicking a saved calendar (.ics) file opens the app and imports it (manifest file_handlers).
+if('launchQueue' in window) window.launchQueue.setConsumer(async params=>{
+  for(const h of params.files || []){ try{ await openCalendarFile(await h.getFile()); }catch{ toast('Could not read that file'); } }
 });

@@ -190,3 +190,11 @@ export function renderMoodlePrompt(student){
   card.querySelector('#mpNever').onclick = ()=>hide('never');
   return card;
 }
+
+/** A calendar file opened from the device (installed app): imported for the signed-in student. */
+export async function openCalendarFile(file){
+  const student = state.currentStudent;
+  if(!student || !state.caps.v7){ toast('Sign in as a student first, then open the file again'); return; }
+  if(file.size > 2_000_000){ toast('That file is too big'); return; }
+  await importFeed(student, await file.text());
+}

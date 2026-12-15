@@ -46,3 +46,12 @@ test('study reminders: what is close, in order, once per day, and a nudge when n
   assert.ok(!studyNudges({ today:'2026-12-16', exams:[{ id:'e', code:'A', exam_date:'2026-12-18' }], studiedToday:true }).some(x=>x.level === 'info'));
   assert.deepEqual(studyNudges({ today:'2026-12-16' }), [], 'nothing coming means no nagging');
 });
+
+import { readFileSync } from 'node:fs';
+test('the install manifest carries the optional PWA fields we support', ()=>{
+  const m = JSON.parse(readFileSync('manifest.webmanifest', 'utf8'));
+  assert.deepEqual(m.launch_handler.client_mode, ['navigate-existing', 'auto']);
+  assert.ok(m.edge_side_panel.preferred_width > 0);
+  assert.deepEqual(m.file_handlers[0].accept['text/calendar'], ['.ics']);
+  assert.equal(m.prefer_related_applications, false);
+});

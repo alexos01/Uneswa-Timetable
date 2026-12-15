@@ -254,3 +254,30 @@ test('moodle account: wrong details are explained, an expired key asks to connec
   await old.page.click('[data-page=settings]'); await old.page.waitForSelector('#mdUser');
   assert.equal(await old.page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('uneswa_moodle_token:'))), false, 'the dead key is forgotten');
 });
+
+test('colours: UNESWA crest colours by choice or automatically on uneswa.ac.sz, with dark mode, and the choice sticks', async ()=>{
+  const { page, errors } = await open(seedFor());
+  await page.waitForSelector('.subnav');
+  assert.equal(await page.evaluate(()=>document.documentElement.getAttribute('data-brand')), null, 'green by default off the university domain');
+  await page.click('[data-page=settings]'); await page.waitForSelector('#brandSel');
+  await page.selectOption('#brandSel', 'uneswa');
+  assert.equal(await page.evaluate(()=>document.documentElement.getAttribute('data-brand')), 'uneswa');
+  const navy = await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--forest').trim().toLowerCase());
+  assert.equal(navy, '#0b3a6f');
+  await page.selectOption('#themeSel', 'dark');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--panel').trim().toLowerCase()), '#0f1d30');
+  assert.equal(await page.evaluate(()=>document.querySelector('meta[name=theme-color]').content.toLowerCase()), '#060e1a');
+  await page.reload(); await page.waitForSelector('.subnav');
+  assert.equal(await page.evaluate(()=>document.documentElement.getAttribute('data-brand')), 'uneswa', 'remembered');
+  await page.click('[data-page=settings]'); await page.selectOption('#brandSel', 'app');
+  assert.equal(await page.evaluate(()=>document.documentElement.getAttribute('data-brand')), null);
+  assert.deepEqual(errors, []);
+});
+
+test('dark mode: every text box on the page is dark, so typed text and hints are readable', async ()=>{
+  const { page } = await open(seedFor(), { localStorage:{ ...signedInAs(v7Seed(), '202100123'), uneswa_theme:'dark' } });
+  await page.click('[data-page=settings]'); await page.waitForSelector('#set-moodle');
+  const bad = await page.$$eval('input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea', els=>els.filter(e=>{
+    const c = getComputedStyle(e).backgroundColor.match(/\d+/g).map(Number); return (c[0] + c[1] + c[2]) / 3 > 100; }).map(e=>e.id || e.type));
+  assert.deepEqual(bad, []);
+});

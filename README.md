@@ -111,6 +111,10 @@ supabase functions deploy moodle-calendar
 
 `moodle-sync` needs Moodle's mobile web service on (it is, on the university's Moodle at the time of writing). If it is switched off later, sign-in fails with a clear message and the calendar link and file options still work. Reminders while the app is closed would need push and are not part of this.
 
+**Colours.** Settings → Appearance → Colours: *UNESWA* uses the crest's navy, maroon and gold (with the crest in the header), *Timetable green* is the original look, and *Automatic* picks UNESWA when the app is served from `uneswa.ac.sz`. Light and dark both work for every role, including admin and lecturer screens. The colours live in the `[data-brand=uneswa]` block at the end of `css/app.css`, so changing them to the university's exact brand colours is a few lines.
+
+**Install options.** `manifest.webmanifest` also sets `launch_handler` (re-use the open window), `edge_side_panel`, and a `.ics` file handler (installed app: opening a saved calendar file imports it). Not set, on purpose: `iarc_rating_id` (needs a real rating from IARC), `widgets`, `note_taking`, `protocol_handlers`, `share_target` and `scope_extensions` (no feature behind them yet).
+
 **Rotating weeks.** Settings → Rotating weeks. The student says which week this is (A or B), then sets each class to every week, week A or week B under Modules.
 
 ### Notifications

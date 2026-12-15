@@ -4,7 +4,7 @@ import { signOutStudent } from './student-session.js';
 import { signOut } from './staff.js';
 import { showConsent } from './consent.js';
 import { roleLabel } from '../lib/workspaces.js';
-import { THEMES, THEME_KEY, cleanTheme } from '../lib/theme.js';
+import { BRANDS, BRAND_KEY, THEMES, THEME_KEY, cleanBrand, cleanTheme } from '../lib/theme.js';
 import { rotationOf } from '../lib/extras.js';
 import { isoOf, mondayOf } from '../lib/weekview.js';
 import { renderMoodleCard } from './moodle.js';
@@ -21,6 +21,7 @@ import { MAX_MINUTES_BEFORE, MINUTES_SHORTCUTS, MIN_MINUTES_BEFORE, parseMinutes
 /* Settings: account and campus, reminders, how the timetable opens, install and offline,
    help, and the legal pages. */
 export const VIEW_KEY = 'uneswa_view';
+const currentBrand = ()=>{ try{ return cleanBrand(localStorage.getItem(BRAND_KEY)); }catch{ return 'auto'; } };
 const currentTheme = ()=>{ try{ return cleanTheme(localStorage.getItem(THEME_KEY)); }catch{ return 'auto'; } };
 export const savedView = ()=>{ try{ return localStorage.getItem(VIEW_KEY) || ''; }catch{ return ''; } };
 
@@ -63,6 +64,8 @@ export function renderSettings(student, { exportPdf, exportCalendar } = {}){
       ${section('appearance', 'Appearance', `
         <div class="field"><label for="themeSel">Colour theme</label>
           <select id="themeSel">${THEMES.map(t=>`<option value="${t.id}" ${currentTheme() === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>
+        <div class="field"><label for="brandSel">Colours</label>
+          <select id="brandSel">${BRANDS.map(t=>`<option value="${t.id}" ${currentBrand() === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>
         <div class="muted">Dark is easier on the eyes for late-night study.</div>`)}
       ${section('timetable', 'Timetable', `
         <div class="field"><label for="defView">Open my timetable as</label>
@@ -98,6 +101,11 @@ export function renderSettings(student, { exportPdf, exportCalendar } = {}){
   q('#themeSel').onchange = e=>{
     const v = cleanTheme(e.target.value);
     try{ v === 'auto' ? localStorage.removeItem(THEME_KEY) : localStorage.setItem(THEME_KEY, v); }catch{}
+    window.__applyTheme?.();
+  };
+  q('#brandSel').onchange = e=>{
+    const v = cleanBrand(e.target.value);
+    try{ v === 'auto' ? localStorage.removeItem(BRAND_KEY) : localStorage.setItem(BRAND_KEY, v); }catch{}
     window.__applyTheme?.();
   };
   q('#rotOn')?.addEventListener('change', e=>{
