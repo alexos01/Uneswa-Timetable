@@ -8,8 +8,9 @@ const stamp = x=>x.created_at || x.notice_date || '';
 
 /** One list for the notifications page. `sessions` are the student's ticked sessions
     (none for staff, who see the campus-wide posts). `audience(a)` words who an announcement is for. */
-export function buildFeed({ announcements = [], notices = [], sessions = [], audience = ()=>'' } = {}){
+export function buildFeed({ announcements = [], notices = [], sessions = [], audience = ()=>'', study = [], today = '' } = {}){
   const items = [];
+  for(const n of study) items.push({ id:n.id, type:'study', kind:'study', title:n.title, body:n.body || '', meta:'Study reminder', at:today ? today + 'T07:00:00' : '', pinned:n.level === 'now' });
   for(const a of visibleAnnouncements(announcements, sessions)){
     items.push({ id:'a:' + a.id, type:'announcement', kind:a.pinned ? 'pinned' : 'announcement',
       title:a.title, body:a.body || '', meta:[audience(a), a.author_name].filter(Boolean).join(' · '),

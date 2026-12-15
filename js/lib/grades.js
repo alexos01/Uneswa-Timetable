@@ -64,3 +64,19 @@ export const gpaEstimate = grades=>{
   const s = subjectStats(grades);
   return s.length ? Math.round(s.reduce((n, x)=>n + gradePoint(x.average), 0) / s.length * 100) / 100 : 0;
 };
+
+/** Adds marks that came from Moodle and refreshes ones already imported (a mark can change when a lecturer re-marks).
+    Never removes anything, and never touches results the student typed in. */
+export function mergeGrades(grades, incoming, makeId = ()=>Math.random().toString(36).slice(2, 10)){
+  const out = [...(grades || [])], byUid = new Map(out.filter(g=>g.uid).map(g=>[g.uid, g]));
+  let added = 0, updated = 0;
+  for(const inc of incoming || []){
+    const have = byUid.get(inc.uid);
+    if(!have){
+      if(out.length >= MAX_GRADES) break;
+      out.push({ ...inc, id:makeId() }); added++; continue;
+    }
+    if(have.score !== inc.score || have.outOf !== inc.outOf){ out[out.indexOf(have)] = { ...have, score:inc.score, outOf:inc.outOf, date:inc.date || have.date }; updated++; }
+  }
+  return { grades:out, added, updated };
+}

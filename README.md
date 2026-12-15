@@ -100,13 +100,16 @@ After running `004`, `005` and then `006_role_requests.sql`, there is one sign-i
 
 Run `007_student_extras.sql` after 006. It adds one saved document to each student (`students.extras`) holding grades, focus sessions, Moodle events and the rotating-week settings. That switches on the **Progress** page (focus timer with a streak, and a grades book with averages per subject and a rough GPA estimate on a generic 4.0 scale) and the settings below. Tasks also gain steps and repeating (daily, weekly, monthly), which need only `005`. Dark mode needs no migration: Settings → Appearance.
 
-**Moodle.** A student connects under Settings → Moodle by pasting the calendar export link from `learn.uneswa.ac.sz` (Calendar → Import or export calendars), or by saving the `.ics` file and importing it. Deadlines such as "Assignment 1 is due" become tasks, and timed events show on the timetable and agenda. The app never asks for a Moodle password. The link works like a password for the calendar, so it stays on the student's device and is not saved to the database. Moodle does not allow browsers to read it directly, so syncing goes through the `moodle-calendar` Edge Function, which fetches only Moodle's calendar export link on `learn.uneswa.ac.sz`:
+**Moodle.** Settings → Moodle (and a prompt on the Timetable page). A student types their `learn.uneswa.ac.sz` username and password once. The `moodle-sync` function swaps them for a Moodle access key and forgets them (it never stores or logs a password); the app keeps only the key, on the student's own device. Then courses, assignment deadlines and quizzes arrive as tasks, quizzes also feed the study reminders, and a daily "Time to study" card, bell reminders and (if allowed) device notifications while the app is open nag about what is coming. **Marks are copied into Progress only if the student ticks "Also copy my marks"**, which is off by default; the function also refuses to return marks unless asked. Older options remain under "Other ways": paste the calendar export link (`moodle-calendar` function) or import a saved `.ics` file.
+
+Deploy the functions (or paste each file's `index.ts` into Edge Functions in the dashboard; name them exactly `moodle-sync` and `moodle-calendar`):
 
 ```
+supabase functions deploy moodle-sync
 supabase functions deploy moodle-calendar
 ```
 
-Until it is deployed, the file import still works and the app says so if a sync fails.
+`moodle-sync` needs Moodle's mobile web service on (it is, on the university's Moodle at the time of writing). If it is switched off later, sign-in fails with a clear message and the calendar link and file options still work. Reminders while the app is closed would need push and are not part of this.
 
 **Rotating weeks.** Settings → Rotating weeks. The student says which week this is (A or B), then sets each class to every week, week A or week B under Modules.
 

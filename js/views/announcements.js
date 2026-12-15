@@ -37,13 +37,15 @@ export function renderAnnouncements(){
 }
 
 /* Notifications: announcements and class notices in one feed, with what you have read marked off */
+import { currentNudges } from './study.js';
+import { todayIso } from './tasks.js';
 import { ago, buildFeed, markRead, parseRead, serializeRead, unreadCount } from '../lib/feed.js';
 
 const FILTERS = [['all', 'All'], ['unread', 'Unread'], ['changes', 'Class changes'], ['posts', 'Announcements']];
 const KIND_ICON = {
   cancelled:'<path d="M6 6l12 12M18 6L6 18"/>', moved:'<path d="M5 12h14M13 6l6 6-6 6"/>', late:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
   test:'<path d="M7 3h10v18H7zM10 8h4M10 12h4M10 16h2"/>', extra:'<path d="M12 5v14M5 12h14"/>', note:'<path d="M5 5h14v10H9l-4 4z"/>',
-  announcement:'<path d="M4 13V9l12-5v14L4 13zM7 14l1 5h3l-1-4"/>', pinned:'<path d="M12 17v5M8 3h8l-1 7 3 3H6l3-3z"/>',
+  announcement:'<path d="M4 13V9l12-5v14L4 13zM7 14l1 5h3l-1-4"/>', study:'<path d="M4 6c3-1 6-1 8 1 2-2 5-2 8-1v12c-3-1-6-1-8 1-2-2-5-2-8-1z M12 7v12"/>', pinned:'<path d="M12 17v5M8 3h8l-1 7 3 3H6l3-3z"/>',
 };
 
 const readKey = ()=>'uneswa_read:' + (state.currentStudentId ? 'student:' + state.currentStudentId : state.session ? 'user:' + state.session.user.id : 'guest');
@@ -57,6 +59,7 @@ export function currentFeed(){
   return buildFeed({
     announcements: state.announcements, notices: state.notices || [],
     sessions: state.currentStudent ? myModules(state.currentStudent) : [], audience: audienceWords,
+    study: currentNudges(), today: todayIso(),
   });
 }
 export const unreadNow = ()=>state.caps.notices ? unreadCount(currentFeed(), loadRead()) : 0;
@@ -79,7 +82,7 @@ export function renderNotifications(){
   const fresh = new Set(feed.filter(i=>!read.has(i.id)).map(i=>i.id)); // what was new when this page opened
   let filter = state.notifFilter || 'all';
   const matches = i=>filter === 'all' || (filter === 'unread' && fresh.has(i.id))
-    || (filter === 'changes' && i.type === 'notice') || (filter === 'posts' && i.type === 'announcement');
+    || (filter === 'changes' && i.type === 'notice') || (filter === 'posts' && i.type !== 'notice');
 
   const draw = ()=>{
     const list = feed.filter(matches);

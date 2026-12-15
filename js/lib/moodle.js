@@ -58,3 +58,31 @@ export function mergeTasks(tasks, incoming, makeId = ()=>Math.random().toString(
 
 /** Only events at or after `from`, soonest first, and no more than MAX_EVENTS. */
 export const upcomingEvents = (events, from)=>(events || []).filter(e=>e.date >= from).sort((a, b)=>a.date.localeCompare(b.date) || a.start.localeCompare(b.start)).slice(0, MAX_EVENTS);
+
+/* ---- The full connection (Moodle web services, through the moodle-sync function) ---- */
+const pad = n=>String(n).padStart(2, '0');
+const local = sec=>{ const d = new Date(sec * 1000); return { date:`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time:`${pad(d.getHours())}:${pad(d.getMinutes())}` }; };
+
+/** The function's answer as { tasks, tests, grades }. Assignments and quizzes become tasks (with a stable id so a
+    second sync never doubles them); quizzes are also listed as `tests` for the reminders. Marks only exist in the
+    answer if the student agreed, and are turned into grade entries marked as coming from Moodle. */
+export function fromApi(data, { from = '' } = {}){
+  const tasks = [], tests = [], grades = [];
+  for(const a of data?.assignments || []){
+    const { date, time } = local(a.due);
+    if(from && date < from) continue;
+    tasks.push({ uid:'mdl:a' + a.id, title:a.title, code:a.code || '', type:'assignment', due:date, time, note:'From Moodle', source:'moodle' });
+  }
+  for(const q of data?.quizzes || []){
+    const when = q.close || q.open, { date, time } = local(when);
+    if(from && date < from) continue;
+    tasks.push({ uid:'mdl:q' + q.id, title:q.title, code:q.code || '', type:'revision', due:date, time, note:'Quiz on Moodle', source:'moodle' });
+    tests.push({ id:'mdl:q' + q.id, title:q.title, code:q.code || '', date, time });
+  }
+  for(const g of data?.grades || []){
+    if(!g.code) continue;
+    const kind = /exam/i.test(g.title) ? 'exam' : /quiz|test/i.test(g.title) ? 'test' : /prac|lab/i.test(g.title) ? 'practical' : 'assignment';
+    grades.push({ uid:'mdl:g' + g.id, code:g.code, title:g.title || 'Moodle result', kind, score:g.score, outOf:g.outOf, weight:1, date:g.at ? local(g.at).date : '', note:'From Moodle', source:'moodle' });
+  }
+  return { tasks, tests: tests.sort((a, b)=>a.date.localeCompare(b.date)), grades };
+}

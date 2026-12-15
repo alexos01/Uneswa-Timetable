@@ -280,6 +280,16 @@
           if(seed.moodleError) return { data:null, error:{ message:seed.moodleError } };
           return { data:{ ics: seed.moodleIcs }, error:null };
         }
+        if(name === 'moodle-sync'){
+          if(body.action === 'login'){
+            if(seed.moodleLoginError) return { data:null, error:{ message:'x', context:{ json:async()=>({ error:seed.moodleLoginError }) } } };
+            return { data:{ token:'0123456789abcdef0123456789abcdef' }, error:null };
+          }
+          if(seed.moodleExpired) return { data:null, error:{ message:'x', context:{ json:async()=>({ error:'expired' }) } } };
+          const d = JSON.parse(JSON.stringify(seed.moodleApi || {}));
+          if(body.grades !== true) d.grades = [];
+          return { data:d, error:null };
+        }
         return { data:null, error:{ message:'Function not found (404)' } };
       },
     },

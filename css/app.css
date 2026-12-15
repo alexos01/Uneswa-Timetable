@@ -444,3 +444,15 @@ table.weekgrid.dayview{min-width:0;}
 [data-theme=dark] a{color:#F08A63;}
 [data-theme=dark] .subnav{box-shadow:none;}
 [data-theme=dark] img{opacity:.92;}
+
+/* Study reminders and the Moodle connection */
+.studycard h3{margin:0 0 6px;}
+.nudges{display:grid;gap:6px;}
+.nudge{border-left:4px solid var(--mustard);padding:6px 10px;border-radius:0 8px 8px 0;background:var(--paper);}
+.nudge.now{border-left-color:var(--terracotta);}
+.nudge.info{border-left-color:var(--forest);}
+.check{display:flex;gap:8px;align-items:flex-start;margin:8px 0 2px;}
+.check input{margin-top:3px;}
+.notif.kind-study .nicon{background:rgba(217,164,65,.18);color:#8a6410;}
+[data-theme=dark] .notif.kind-study .nicon{color:#e3b95a;}
+.studycard{margin-bottom:14px;}

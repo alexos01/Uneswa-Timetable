@@ -171,8 +171,9 @@ test('notifications: a count on the bell, new ones marked, read once viewed, fil
   await page.click('[data-f=posts]');
   assert.equal(await page.locator('.notif').count(), 2);
 
-  // Come back: nothing is new any more.
-  await page.click('#bellBtn');
+  // Leave with the bell and come back: nothing is new any more.
+  await page.click('#bellBtn'); await page.waitForSelector('.subnav');
+  await page.click('#bellBtn'); await page.waitForSelector('.pagesub');
   assert.equal(await page.locator('.notif.unread').count(), 0);
   assert.match(await page.textContent('.pagesub'), /all caught up/);
 
@@ -210,7 +211,7 @@ test('the cookie policy page lists what is stored and links back', async ()=>{
   const { page, errors } = await openApp(browser, server.url + 'cookies.html', v6Seed());
   assert.match(await page.textContent('h2'), /Cookie Policy/);
   const text = await page.textContent('main');
-  for(const k of ['uneswa_student_token', 'uneswa_consent', 'uneswa_read', 'Google Fonts', 'uneswa.ac.sz']) assert.ok(text.includes(k), k);
+  for(const k of ['uneswa_student_token', 'uneswa_consent', 'uneswa_read', 'Google Fonts', 'uneswa_moodle_token']) assert.ok(text.includes(k), k);
   assert.match(await page.getAttribute('.topbar a', 'href'), /\.\//);
   assert.deepEqual(errors, []);
 });

@@ -64,7 +64,11 @@ function renderTabs(){
     el.querySelectorAll('button').forEach(b=>{ b.onclick = ()=>setTab(b.getAttribute('data-tab')); });
     bell.hidden = !(signedIn() && state.caps.notices);
     bell.classList.toggle('active', state.tab === 'announcements');
-    bell.onclick = ()=>setTab('announcements');
+    // The bell is a toggle: a second tap goes back to where you were.
+    bell.onclick = ()=>{
+      if(state.tab === 'announcements') return setTab(state.tabBeforeBell && state.tabBeforeBell !== 'announcements' ? state.tabBeforeBell : (state.currentStudent ? 'student' : (spaces[0]?.[0] || 'student')));
+      state.tabBeforeBell = state.tab; return setTab('announcements');
+    };
     updateBell();
     return;
   }

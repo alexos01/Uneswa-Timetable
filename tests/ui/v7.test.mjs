@@ -99,13 +99,14 @@ test('moodle: asked once, a wrong link is refused, a good one brings in deadline
   const seed = seedFor({ moodleIcs:feed() });
   const { page, errors } = await open(seed);
   await page.waitForSelector('#moodlePrompt');
-  assert.match(await page.textContent('#moodlePrompt'), /learn\.uneswa\.ac\.sz[\s\S]*No Moodle password/);
+  assert.match(await page.textContent('#moodlePrompt'), /learn\.uneswa\.ac\.sz[\s\S]*optional/);
   await page.click('#mpLater');
   assert.equal(await page.locator('#moodlePrompt').count(), 0);
   await page.click('[data-page=tasks]'); await page.click('[data-page=home]'); await page.waitForSelector('.planner');
   assert.equal(await page.locator('#moodlePrompt').count(), 0, 'not asked again for a week');
 
   await page.click('[data-page=settings]'); await page.waitForSelector('#set-moodle');
+  await page.click('#set-moodle summary');
   await page.fill('#mdUrl', 'https://evil.example/calendar/export_execute.php?userid=1&authtoken=x'); await page.click('#mdConnect');
   assert.match(await page.textContent('#toast'), /Paste the calendar address from Moodle/);
   assert.equal((await page.evaluate(()=>window.__FAKE_LOG__.filter(l=>l.fn))).length, 0, 'nothing was sent for a wrong link');
@@ -117,7 +118,7 @@ test('moodle: asked once, a wrong link is refused, a good one brings in deadline
   assert.equal(st.extras.moodle.events[0].title, 'Online tutorial');
   assert.equal(JSON.stringify(st).includes('abc123'), false, 'the secret link is not saved to the server');
   assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('uneswa_moodle_url:'))), true);
-  assert.match(await page.textContent('#set-moodle'), /Connected[\s\S]*Last synced/);
+  assert.match(await page.textContent('#set-moodle'), /Connected[\s\S]*last synced/i);
 
   await page.click('#mdSync'); await page.waitForTimeout(400);
   assert.equal((await tables(page)).students[0].tasks.length, 1, 'syncing again adds nothing twice');
@@ -127,7 +128,7 @@ test('moodle: asked once, a wrong link is refused, a good one brings in deadline
   assert.match(await page.textContent('.agenda'), /Online tutorial/);
   assert.match(await page.textContent('.agenda'), /Lab report 1/);
 
-  await page.click('[data-page=settings]'); await page.click('#mdOff');
+  await page.click('[data-page=settings]'); await page.click('#mdOffLink');
   await page.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.startsWith('uneswa_moodle_url:')));
   assert.equal((await tables(page)).students[0].extras.moodle.events.length, 0);
   assert.equal((await tables(page)).students[0].tasks.length, 1, 'deadlines already added stay');
@@ -137,7 +138,8 @@ test('moodle: asked once, a wrong link is refused, a good one brings in deadline
 test('moodle: a saved .ics file works without the sync function, and a sync problem is explained', async ()=>{
   const seed = seedFor({ moodleError:'Moodle did not accept that link. Export a new one from Moodle.' });
   const { page, errors } = await open(seed);
-  await page.click('[data-page=settings]'); await page.waitForSelector('#mdFile');
+  await page.click('[data-page=settings]'); await page.waitForSelector('#set-moodle');
+  await page.click('#set-moodle summary');
   await page.fill('#mdUrl', MOODLE); await page.click('#mdConnect');
   await page.waitForFunction(()=>/did not accept that link/.test(document.querySelector('#toast').textContent));
   await page.setInputFiles('#mdFile', { name:'icalexport.ics', mimeType:'text/calendar', buffer:Buffer.from(feed()) });
@@ -190,4 +192,65 @@ test('dark mode follows the device when set to automatic', async ()=>{
   await page.emulateMedia({ colorScheme:'dark' });
   await page.reload(); await page.waitForSelector('.subnav');
   assert.equal(await page.evaluate(()=>document.documentElement.getAttribute('data-theme')), 'dark');
+});
+
+const unix = (d, h = 12)=>Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate(), h).getTime() / 1000);
+const api = ()=>({ name:'Test Student', courses:[{ id:1, code:'CSC111', name:'Computing I' }],
+  assignments:[{ id:10, code:'CSC111', course:'Computing I', title:'Lab 1', due:unix(inDays(3), 16) }],
+  quizzes:[{ id:20, code:'CSC111', course:'Computing I', title:'Quiz 1', open:unix(inDays(2), 9), close:unix(inDays(2), 10) }],
+  grades:[{ id:30, code:'CSC111', title:'Lab 0', score:42, outOf:50, at:unix(inDays(-5)) }] });
+const TOKEN = '0123456789abcdef0123456789abcdef';
+
+test('moodle account: connect once, deadlines and tests arrive, study reminders show, marks only if agreed', async ()=>{
+  const { page, errors } = await open(seedFor({ moodleApi:api() }));
+  await page.click('[data-page=settings]'); await page.waitForSelector('#mdUser');
+  assert.equal(await page.isChecked('#mdMarks'), false, 'sharing marks is off until the student chooses it');
+  await page.fill('#mdUser', 'nomvula'); await page.fill('#mdPass', 'secret-pw'); await page.click('#mdLogin');
+  await page.waitForFunction(()=>window.__FAKE_TABLES__.students[0].tasks.length === 2);
+  let st = (await tables(page)).students[0];
+  assert.deepEqual(st.tasks.map(t=>[t.title, t.type, t.source]).sort(), [['Lab 1', 'assignment', 'moodle'], ['Quiz 1', 'revision', 'moodle']]);
+  assert.equal(st.extras.moodle.tests.length, 1);
+  assert.deepEqual(st.extras.grades || [], [], 'no marks were copied');
+  const log = await page.evaluate(()=>window.__FAKE_LOG__.filter(l=>l.fn === 'moodle-sync').map(l=>l.body));
+  assert.deepEqual(log.map(b=>b.action), ['login', 'sync']);
+  assert.equal(log[1].grades, false, 'the sync asked for no marks');
+  assert.equal(JSON.stringify(st).includes('secret-pw') || JSON.stringify(st).includes(TOKEN), false, 'neither the password nor the key is saved to the server');
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('uneswa_moodle_token:'))), true);
+  assert.equal(await page.locator('#mdPass').count(), 0, 'the password box is gone once connected');
+  assert.match(await page.textContent('#set-moodle'), /Connected as[\s\S]*CSC111/);
+
+  await page.click('[data-page=home]'); await page.waitForSelector('#studyCard');
+  assert.match(await page.textContent('#studyCard'), /Quiz 1 in 2 days · CSC111/);
+  assert.match(await page.textContent('#studyCard'), /No study time logged today/);
+  await page.click('#bellBtn');
+  assert.match(await page.textContent('.notiflist'), /Quiz 1 in 2 days[\s\S]*Study reminder/);
+  await page.click('#bellBtn'); await page.waitForSelector('.subnav');
+
+  await page.click('[data-page=settings]'); await page.check('#mdMarks');
+  await page.waitForFunction(()=>window.__FAKE_TABLES__.students[0].extras.moodle.marks === true);
+  await page.click('#mdSync');
+  await page.waitForFunction(()=>(window.__FAKE_TABLES__.students[0].extras.grades || []).length === 1);
+  st = (await tables(page)).students[0];
+  assert.deepEqual([st.extras.grades[0].code, st.extras.grades[0].score, st.extras.grades[0].outOf, st.extras.grades[0].source], ['CSC111', 42, 50, 'moodle']);
+  assert.equal((await page.evaluate(()=>window.__FAKE_LOG__.filter(l=>l.fn === 'moodle-sync').pop().body.grades)), true);
+  await page.click('#mdSync'); await page.waitForTimeout(500);
+  assert.equal((await tables(page)).students[0].extras.grades.length, 1, 'syncing again does not double the marks');
+
+  await page.click('#mdOff');
+  await page.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.startsWith('uneswa_moodle_token:')));
+  st = (await tables(page)).students[0];
+  assert.deepEqual([st.extras.moodle.marks, st.extras.moodle.tests.length, st.tasks.length, st.extras.grades.length], [false, 0, 2, 1], 'deadlines and marks already copied stay');
+  assert.deepEqual(errors, []);
+});
+
+test('moodle account: wrong details are explained, an expired key asks to connect again', async ()=>{
+  const bad = await open(seedFor({ moodleLoginError:'Moodle did not accept that username and password' }));
+  await bad.page.click('[data-page=settings]'); await bad.page.waitForSelector('#mdUser');
+  await bad.page.fill('#mdUser', 'x'); await bad.page.fill('#mdPass', 'y'); await bad.page.click('#mdLogin');
+  await bad.page.waitForFunction(()=>/did not accept that username/.test(document.querySelector('#toast').textContent));
+  assert.equal(await bad.page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('uneswa_moodle_token:'))), false);
+  const old = await open(seedFor({ moodleExpired:true }), { localStorage:{ ...signedInAs(v7Seed(), '202100123'), ['uneswa_moodle_token:202100123']:TOKEN } });
+  await old.page.waitForFunction(()=>/Connect again/.test(document.querySelector('#toast')?.textContent || ''));
+  await old.page.click('[data-page=settings]'); await old.page.waitForSelector('#mdUser');
+  assert.equal(await old.page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('uneswa_moodle_token:'))), false, 'the dead key is forgotten');
 });

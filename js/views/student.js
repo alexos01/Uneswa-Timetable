@@ -22,6 +22,7 @@ import { renderToday } from './today.js';
 import { renderTasks } from './tasks.js';
 import { moodleOf, rotationOf } from '../lib/extras.js';
 import { autoSync, renderMoodlePrompt } from './moodle.js';
+import { remindNow, renderStudyCard } from './study.js';
 import { renderFocus, renderGrades } from './progress.js';
 import { setPattern } from '../lib/rotation.js';
 import { saveExtras } from './extras.js';
@@ -338,7 +339,8 @@ function homePage(student){
   }
   page.appendChild(banner);
   const mp = renderMoodlePrompt(student); if(mp) page.appendChild(mp);
-  setTimeout(()=>autoSync(student), 0);
+  const sc = renderStudyCard(student); if(sc) page.appendChild(sc);
+  setTimeout(()=>{ autoSync(student); remindNow(student); }, 0);
   page.querySelector('#goModules')?.addEventListener('click', ()=>goToPage('modules'));
   {
     const mods = mySessions(student), colors = colorsFor(mods.map(m=>m.code));

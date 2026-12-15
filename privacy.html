@@ -23,13 +23,14 @@
 <table class="admintbl"><thead><tr><th>Who</th><th>What</th><th>Why</th></tr></thead><tbody>
 <tr><td>Students</td><td>Student number, name, campus, the modules you picked, your tasks and study plan, the semester you registered in, and a password (stored only as a one-way hash, never in readable form).</td><td>To build your timetable and keep it on any device you sign in on.</td></tr>
 <tr><td>Students who turn on reminders</td><td>A push subscription from your browser or phone, with your reminder time and the module codes you follow.</td><td>To send class reminders and alerts when a class is late, cancelled or moved.</td></tr>
+<tr><td>Students who connect Moodle (optional)</td><td>Your course names and codes, assignment and quiz deadlines from learn.uneswa.ac.sz, and, only if you tick the box, your marks from your Moodle modules. Your grades, focus sessions and rotating-week settings are also saved on your record if you use those features.</td><td>To show your deadlines and tests on your timetable, remind you to study, and show your results in one place. Your Moodle password is sent once, only to Moodle through our connection service, to get an access key. We never store or log it. The key stays on your device. Disconnect any time; you can delete marks you no longer want.</td></tr>
 <tr><td>Staff</td><td>Email address, display name, campus and role, and the notices and timetable data they publish.</td><td>To let lecturers, class representatives and campus admins manage timetables and notices.</td></tr>
 <tr><td>Role requests</td><td>The email, name, campus, role asked for, student number if given and any note you write when you ask to be a lecturer, class rep or admin, and whether an admin approved it.</td><td>So an admin can check who you are before giving you access that lets you post notices or manage timetables.</td></tr>
 <tr><td>On your device</td><td>A saved copy of your campus timetable, your settings, a sign-in token, and your choice to accept these terms.</td><td>To open offline and keep you signed in. It never leaves your device except to sync your own record.</td></tr>
 </tbody></table>
 <p>We do not collect your location, contacts, photos, payment details or browsing history. There are no advertisements and no advertising or analytics trackers in the service.</p>
 <h3>Who handles your data</h3>
-<ul><li><b>Supabase</b> hosts the database, sign-in and file storage for the service.</li>
+<ul><li><b>Supabase</b> hosts the database, sign-in and file storage for the service, and runs the connection service that talks to Moodle for students who choose to connect it.</li>
 <li><b>Google Fonts</b> supplies the typefaces. Loading them means your device contacts Google's servers.</li>
 <li><b>Your browser's or phone's push service</b> (for example Google or Apple) delivers reminders if you turn them on.</li>
 </ul>
