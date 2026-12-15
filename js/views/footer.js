@@ -1,5 +1,6 @@
 import { CONTACT } from '../config.js';
 import { esc } from '../util.js';
+import { cookieLinkHtml, showConsent } from './consent.js';
 
 /* Footer with the maintainer's contact details for queries. */
 export function renderFooter(){
@@ -13,7 +14,8 @@ export function renderFooter(){
     <div><b>Questions, or a class time that looks wrong?</b><br>
       Contact ${esc(CONTACT.name)} at <a href="mailto:${esc(CONTACT.email)}" class="footmail">${esc(CONTACT.email)}</a></div>
     ${links.length ? `<div class="footlinks">${links.join(' · ')}</div>` : ''}
-    <div class="footlinks"><a href="terms.html" target="_blank" rel="noopener">Terms</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></div>
+    <div class="footlinks"><a href="terms.html" target="_blank" rel="noopener">Terms</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="cookies.html" target="_blank" rel="noopener">Cookies</a> · ${cookieLinkHtml()}</div>
     <div class="muted footnote">Student-built timetable app. Not an official University of Eswatini service; always check notices from your department.</div>
   </div>`;
+  el.querySelector('#cookieSettings').onclick = ()=>showConsent({ force:true });
 }

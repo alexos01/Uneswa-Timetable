@@ -26,6 +26,7 @@ export async function detectCapabilities(){
     state.caps.v3 = !v.error && v.data >= 3; // class reps, late notices, push (migration 003)
     state.caps.v4 = !v.error && v.data >= 4; // notices for one course, timetable PDF, student passwords (migration 004)
     state.caps.v5 = !v.error && v.data >= 5; // levels, groups, study plan, official PDFs (migration 005)
+    state.caps.v6 = !v.error && v.data >= 6; // one login, role requests (migration 006)
   }
   return state.caps;
 }
@@ -296,7 +297,31 @@ export async function loadStaff(session){
   const { data, error } = await sb.from('staff').select('*').eq('user_id', session.user.id).maybeSingle();
   if(error) console.error(error);
   state.staff = data || null;
+  state.myRequest = null;
+  if(!state.staff && state.caps.v6){
+    const r = await sb.from('role_requests').select('*').eq('user_id', session.user.id).order('created_at', { ascending:false }).limit(1);
+    state.myRequest = r.data?.[0] || null;
+  }
   return state.staff;
+}
+
+/** Asks for a staff role; an admin approves it. Resolves to the saved request. */
+export async function requestRole({ role, campus, name, studentId, note }){
+  const { data, error } = await sb.rpc('request_role', { p_role: role, p_campus: campus, p_name: name || null, p_student_id: studentId || null, p_note: note || null });
+  if(error) throw error;
+  state.myRequest = data;
+  return data;
+}
+
+/** Role requests an admin can decide (their campus's, or every campus for a super admin), newest first. */
+export async function loadRoleRequests(){
+  const { data, error } = await sb.from('role_requests').select('*').eq('status', 'pending').order('created_at', { ascending:false });
+  if(error) throw error;
+  return data || [];
+}
+export async function decideRoleRequest(id, approve){
+  const { error } = await sb.rpc('decide_role_request', { p_id: id, p_approve: approve });
+  if(error) throw error;
 }
 export function isAdmin(){ return !!state.staff && (state.staff.role==='super_admin' || state.staff.role==='campus_admin'); }
 export function isSuperAdmin(){ return !!state.staff && state.staff.role==='super_admin'; }

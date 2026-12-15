@@ -13,7 +13,7 @@ The site is a Progressive Web App (PWA). It meets the checks Chrome's install pr
 | App shortcuts (Today, Agenda, Announcements) | `shortcuts` in the manifest, handled by `js/lib/launch.js` |
 | Service worker that opens the app offline | `sw.js` |
 | HTTPS, responsive viewport, theme colour, Apple touch icon | `index.html` (HTTPS comes from the host) |
-| Terms and Privacy Policy pages, which Google Play asks for | `terms.html`, `privacy.html` |
+| Terms, Privacy and Cookie Policy pages, which Google Play asks for | `terms.html`, `privacy.html`, `cookies.html` |
 | Reminders that work with the app closed | Web Push (`js/push.js`) |
 
 ## Hosting it on uneswa.ac.sz

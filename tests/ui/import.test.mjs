@@ -9,10 +9,11 @@ before(async ()=>{ server = await startServer(); browser = await launch(); });
 after(async ()=>{ await browser?.close(); await server?.close(); });
 
 async function adminSignIn(page){
-  await page.click('#tab-staff');
-  await page.fill('#adminEmail', 'kadmin@test.local');
-  await page.fill('#adminPass', 'secret');
-  await page.click('#adminGoBtn');
+  if(await page.locator('#tab-staff').count()){ // older database: a separate Staff tab
+    await page.click('#tab-staff'); await page.fill('#adminEmail', 'kadmin@test.local'); await page.fill('#adminPass', 'secret'); await page.click('#adminGoBtn');
+  } else { // one login page
+    await page.fill('#gateId', 'kadmin@test.local'); await page.fill('#gatePass', 'secret'); await page.click('#gateGo');
+  }
   await page.waitForSelector('#signOutBtn');
 }
 

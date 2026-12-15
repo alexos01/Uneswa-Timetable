@@ -9,6 +9,7 @@ import { loadStudentsList, renderAdminStudents } from './admin-students.js';
 import { renderAdminStaff } from './admin-staff.js';
 import { renderAdminNotices } from './admin-notices.js';
 import { renderAdminApprovals } from './groups.js';
+import { renderAdminRequests } from './admin-requests.js';
 import { renderAdminDocuments } from './documents.js';
 import { staffHeader, signOut } from './staff.js';
 
@@ -19,6 +20,7 @@ const ADMIN_TABS = [
   ['exams', 'Exam timetable'],
   ['aiimport', 'AI Import'],
   ['notices', 'Announcements &amp; notices', s=>s.caps.notices],
+  ['requests', 'Role requests', s=>s.caps.v6],
   ['groups', 'Groups &amp; approvals', s=>s.caps.v5],
   ['documents', 'Official PDFs', s=>s.caps.v5],
   ['students', 'Students'],
@@ -36,7 +38,7 @@ export function renderAdmin(){
   wrap.innerHTML = `${staffHeader(switcher)}
   ${state.caps.campuses ? '' : `<div class="infobox">Campuses, lecturers and announcements switch on once <code>supabase/migrations/001_campuses_and_roles.sql</code> and <code>002_announcements_and_notices.sql</code> have been run in the Supabase SQL editor.</div>`}
   <div class="admintabs">
-    ${tabs.map(([id,label])=>`<button data-t="${id}" class="${state.adminTab===id?'active':''}">${label}</button>`).join('')}
+    ${tabs.map(([id,label])=>`<button data-t="${id}" class="${state.adminTab===id?'active':''}">${label}${id==='requests' && state.pendingRequests ? ` <span class="tabcount">${state.pendingRequests}</span>` : ''}</button>`).join('')}
   </div>
   <div id="adminBody"></div>`;
 
@@ -51,6 +53,7 @@ export function renderAdmin(){
     else if(state.adminTab==='exams') body.appendChild(renderAdminEntries('exams'));
     else if(state.adminTab==='aiimport') body.appendChild(renderAiImport());
     else if(state.adminTab==='notices') body.appendChild(renderAdminNotices());
+    else if(state.adminTab==='requests') body.appendChild(await renderAdminRequests());
     else if(state.adminTab==='groups') body.appendChild(renderAdminApprovals());
     else if(state.adminTab==='documents') body.appendChild(renderAdminDocuments());
     else if(state.adminTab==='students'){ await loadStudentsList(); body.appendChild(renderAdminStudents()); }

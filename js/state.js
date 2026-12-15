@@ -4,10 +4,10 @@ import { publicModules } from './lib/levels.js';
 export const state = {
   faculties:[], programmes:[], modules:[], exams:[],
   meta:{semester:"Not set yet", updated_at:null, semester_version:1},
-  caps:{ campuses:false, notices:false, v3:false, v4:false, v5:false }, campuses:[], campusId:'',
+  caps:{ campuses:false, notices:false, v3:false, v4:false, v5:false, v6:false }, campuses:[], campusId:'',
   session:null, staff:null, announcements:[], notices:[], documents:[], loadedAt:null, offline:false, syncing:false, pendingSync:0, gateNotice:null,
   currentStudentId:null, currentStudent:null, resetNotice:false,
-  page:'', weekMonday:'', weekLayers:{}, focusBlock:null, viewMode:'', dayIso:'', monthIso:'', agendaDays:14,
+  page:'', notifFilter:'all', myRequest:null, pendingRequests:0, addingRole:false, weekMonday:'', weekLayers:{}, focusBlock:null, viewMode:'', dayIso:'', monthIso:'', agendaDays:14,
   pickLevel:'', pickFaculty:'', pickProgramme:'', pickYear:'', pickSubject:'', searchQuery:'', searchAllCourses:false,
   notif:{enabled:false, minutesBefore:10},
   tab:'student', adminTab:'faculties',

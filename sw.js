@@ -7,7 +7,7 @@
    their next visit, and fall back to the copy when the network is slow or gone.
    Add any new file under js/, css/, vendor/ or icons/ to APP_FILES:
    tests/unit/sw.test.mjs fails until you do. */
-const CACHE = 'uneswa-app-v2';
+const CACHE = 'uneswa-app-v3';
 const FONT_CACHE = 'uneswa-fonts-v1';
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -16,6 +16,8 @@ const APP_FILES = [
   'index.html',
   'terms.html',
   'privacy.html',
+  'cookies.html',
+  'consent-fonts.js',
   'manifest.webmanifest',
   'css/app.css',
   'js/ai-import.js',
@@ -30,6 +32,9 @@ const APP_FILES = [
   'js/lib/groups.js',
   'js/lib/launch.js',
   'js/lib/legal.js',
+  'js/lib/workspaces.js',
+  'js/lib/consent.js',
+  'js/lib/feed.js',
   'js/lib/levels.js',
   'js/lib/pages.js',
   'js/lib/modules.js',
@@ -53,6 +58,7 @@ const APP_FILES = [
   'js/util.js',
   'js/views/admin-entries.js',
   'js/views/admin-notices.js',
+  'js/views/admin-requests.js',
   'js/views/admin-settings.js',
   'js/views/admin-staff.js',
   'js/views/admin-students.js',
@@ -64,10 +70,13 @@ const APP_FILES = [
   'js/views/landing.js',
   'js/views/lecturer.js',
   'js/views/notices.js',
+  'js/views/consent.js',
+  'js/views/onboarding.js',
   'js/views/rep.js',
   'js/views/settings.js',
   'js/views/staff.js',
   'js/views/planner.js',
+  'js/views/student-session.js',
   'js/views/study-plan.js',
   'js/views/subnav.js',
   'js/views/tasks.js',

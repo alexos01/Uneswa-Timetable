@@ -11,6 +11,9 @@ import { toast } from './util.js';
 import { keepPdfOnDevice } from './timetable-pdf.js';
 import { parseLaunch } from './lib/launch.js';
 import { goToPage, initPageRouting } from './views/subnav.js';
+import { showConsent } from './views/consent.js';
+import { loadRequestCount } from './views/admin-requests.js';
+import { homeTabFor } from './lib/workspaces.js';
 
 function readLocal(key){ try{ return localStorage.getItem(key); }catch{ return null; } }
 
@@ -46,7 +49,13 @@ async function connect(studentId, { behind = false } = {}){
     if(wasReset){ await saveStudent(student); state.resetNotice = true; }
   }
   const { data: sess } = await sb.auth.getSession();
-  if(sess && sess.session) await loadStaff(sess.session);
+  if(sess && sess.session){
+    await loadStaff(sess.session);
+    if(state.staff && ['campus_admin', 'super_admin'].includes(state.staff.role)) await loadRequestCount();
+    // One login: someone who only has a staff role opens straight on their own workspace.
+    if(state.caps.v6 && state.staff && !state.currentStudent && state.tab === 'student' && !firstLoadDone) state.tab = homeTabFor(state.staff.role);
+  }
+  firstLoadDone = true;
   state.offline = false;
   subscribeRealtime();
 }
@@ -62,6 +71,7 @@ let lastInput = 0;
 for(const t of ['pointerdown','keydown','input','focusin','scroll','wheel','touchstart']){
   window.addEventListener(t, ()=>{ lastInput = Date.now(); }, { capture:true, passive:true });
 }
+let firstLoadDone = false;
 const IDLE_MS = 1500;
 const TYPING = /^(textarea|select)$|^input:(text|search|number|email|password|tel|url|date|time)$/;
 function typingInMain(){
@@ -95,6 +105,8 @@ const savedOn = at=>new Date(at).toLocaleString('en-GB', { day:'numeric', month:
   });
   initWebApp();
   initPageRouting();
+  showConsent();
+  document.addEventListener('consent:changed', ()=>render());
   if(!sb){ render(); hideSplash(); return; }
   const savedNotif = readLocal('uneswa_notif');
   if(savedNotif){ try{ state.notif = JSON.parse(savedNotif); }catch{} }

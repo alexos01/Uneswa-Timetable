@@ -1,5 +1,6 @@
-import { checkSemesterReset, fetchStudent, saveStudent, ensureCampus, goneOffline, studentAccountStatus, studentSignIn, studentSignOut } from '../db.js';
+import { sb, checkSemesterReset, fetchStudent, saveStudent, ensureCampus, goneOffline, studentAccountStatus, studentSignIn, studentSignOut } from '../db.js';
 import { getToken } from '../student-token.js';
+import { afterSignIn, renderVerifyEmail } from './staff.js';
 import { cachedStudent } from '../cache.js';
 import { isNetworkError } from '../sync.js';
 import { renderNoticeList } from './notices.js';
@@ -71,7 +72,9 @@ export function nextClass(student){
 
 /* Sign-in with a password (migration 004), in two steps: the student number, then
    the password, or choosing one when the number has none yet. */
-let gateStep = null; // { id, status, campus } once the number has been checked
+let gateStep = null; // { id, status, campus } once the number has been checked; { kind:'verify', email } after an email sign-up
+let gateMode = 'signin'; // the sign in / create account switch on the one login page
+let gateDraft = ''; // what was typed in the box, kept when the switch is flipped
 const MIN_PASSWORD = 6;
 const STUDENT_ID = /^[0-9A-Za-z]{4,20}$/;
 
@@ -96,11 +99,13 @@ async function enterTimetable(student){
 }
 
 function renderPasswordGate(){
+  if(gateStep?.kind === 'verify') return renderVerifyEmail(gateStep.email, ()=>{ gateStep = null; gateMode = 'signin'; render(); });
   const wrap = document.createElement('div');
   const step = gateStep;
   const campusField = state.caps.campuses ? `<div class="field"><label for="gateCampus">Campus</label><select id="gateCampus">${state.campuses.map(c=>`<option value="${esc(c.id)}" ${c.id===(step?.campus||state.campusId)?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>` : '';
   const choosing = step && step.status !== 'password';
-  const title = !step ? 'Find your timetable' : step.status === 'password' ? 'Enter your password' : step.status === 'new' ? 'Create your timetable' : 'Choose a password';
+  const unified = !!state.caps.v6; // one box for students and staff
+  const title = !step ? (!unified ? 'Find your timetable' : gateMode === 'signup' ? 'Create your account' : 'Sign in') : step.status === 'password' ? 'Enter your password' : step.status === 'new' ? 'Create your timetable' : 'Choose a password';
   const intro = !step ? '' : step.status === 'no_password'
     ? `<p class="muted">Student number <b>${esc(step.id)}</b> has no password yet. Choose one now. From then on it opens this timetable on any phone.</p>`
     : step.status === 'new' ? `<p class="muted">Student number <b>${esc(step.id)}</b> is new here. Choose a password to keep your timetable yours.</p>`
@@ -108,7 +113,9 @@ function renderPasswordGate(){
   wrap.innerHTML = `<form class="adminlock card" id="gateForm" novalidate>
     <h2 style="justify-content:center;"><span class="htitle">${title}</span></h2>
     ${state.gateNotice && !step ? `<div class="warnbox">${esc(state.gateNotice)}</div>` : ''}
-    ${!step ? `<div class="field"><label for="gateId">Student number</label><input id="gateId" autocomplete="username" inputmode="numeric" placeholder="e.g. 202100123"></div>${campusField}`
+    ${!step && !unified ? `<div class="field"><label for="gateId">Student number</label><input id="gateId" autocomplete="username" inputmode="numeric" placeholder="e.g. 202100123"></div>${campusField}` : !step ? `<div class="seg" role="tablist" aria-label="Sign in or create an account">${[['signin', 'Sign in'], ['signup', 'Create account']].map(([m, l])=>`<button type="button" role="tab" data-gmode="${m}" class="${gateMode === m ? 'on' : ''}" aria-selected="${gateMode === m}">${l}</button>`).join('')}</div>
+      <div class="field"><label for="gateId">Student number or email</label><input id="gateId" autocomplete="username" placeholder="e.g. 202100123 or you@example.com" value="${esc(gateDraft)}"></div>
+      <div id="emailBox"></div><div id="campusBox">${campusField}</div>`
       : `${intro}<input type="hidden" id="gateId" autocomplete="username" value="${esc(step.id)}">
         ${step.status === 'new' ? '<div class="field"><label for="gateName">Your name</label><input id="gateName" autocomplete="name" placeholder="e.g. Nomvula Dlamini"></div>' : ''}
         <div class="field"><label for="gatePass">${choosing ? 'Choose a password' : 'Password'}</label><input id="gatePass" type="password" autocomplete="${choosing ? 'new-password' : 'current-password'}"></div>
@@ -126,14 +133,61 @@ function renderPasswordGate(){
     const btn = q('#gateGo');
     const fail = msg=>{ const e = q('#gateError'); e.textContent = msg; e.hidden = false; btn.disabled = false; };
     q('#gateBack')?.addEventListener('click', ()=>{ gateStep = null; render(); });
+    if(!step && unified){
+      // One box for everyone: a student number goes down the student path, an email asks for a password here.
+      const idBox = q('#gateId'), box = q('#emailBox');
+      const isEmail = ()=>idBox.value.includes('@');
+      const sync = ()=>{
+        const want = isEmail() ? gateMode : '';
+        if(box.dataset.mode === want) return;
+        box.dataset.mode = want;
+        q('#campusBox').hidden = !!want;
+        btn.textContent = want === 'signin' ? 'Sign in' : want === 'signup' ? 'Create account' : 'Continue';
+        box.innerHTML = !want ? '' : `<div class="field"><label for="gatePass">Password</label><input id="gatePass" type="password" autocomplete="${want === 'signup' ? 'new-password' : 'current-password'}"></div>
+          ${want === 'signup' ? '<div class="field"><label for="gatePass2">Type it again</label><input id="gatePass2" type="password" autocomplete="new-password"></div>' : ''}
+          <label class="showpass"><input type="checkbox" id="gateShow"> Show password</label>
+          ${want === 'signup' ? termsLabel('gateTerms') + `<div class="muted">At least 8 characters. Next we ask what you are: student, lecturer, class rep or admin.</div>` : '<div><button class="linkbtn" type="button" id="gateForgot">Forgot your password?</button></div>'}`;
+        box.querySelector('#gateShow')?.addEventListener('change', e=>{ for(const id of ['#gatePass', '#gatePass2']){ const f = box.querySelector(id); if(f) f.type = e.target.checked ? 'text' : 'password'; } });
+        box.querySelector('#gateForgot')?.addEventListener('click', async ()=>{
+          const email = idBox.value.trim();
+          const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+          toast(error ? error.message : 'If that email has an account, a reset link is on its way.');
+        });
+      };
+      idBox.addEventListener('input', ()=>{ gateDraft = idBox.value; sync(); });
+      wrap.querySelectorAll('[data-gmode]').forEach(b=>{ b.onclick = ()=>{ gateMode = b.dataset.gmode; gateDraft = idBox.value; render(); }; });
+      sync();
+    }
     q('#gateShow')?.addEventListener('change', e=>{ for(const id of ['#gatePass', '#gatePass2']){ const f = q(id); if(f) f.type = e.target.checked ? 'text' : 'password'; } });
     (q('#gatePass') || q('#gateId'))?.focus();
+    const emailSubmit = async ()=>{
+      const email = q('#gateId').value.trim(), pass = q('#gatePass').value;
+      if(!/^\S+@\S+\.\S+$/.test(email)) return fail('Check your email address.');
+      if(gateMode === 'signup'){
+        if(pass.length < 8) return fail('Choose a password of at least 8 characters.');
+        if(pass !== q('#gatePass2').value) return fail("The two passwords don't match.");
+        if(!q('#gateTerms').checked) return fail('Please agree to the Terms and the Privacy Policy to create your account.');
+        const { data, error } = await sb.auth.signUp({ email, password: pass });
+        if(error) return fail(error.message);
+        recordAcceptance();
+        if(!data.session){ gateStep = { kind:'verify', email }; render(); return; }
+        toast('Account created');
+        state.addingRole = false; gateDraft = ''; gateMode = 'signin';
+        return afterSignIn(data.session);
+      }
+      if(!pass) return fail('Enter your password.');
+      const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+      if(error) return fail(error.message);
+      state.addingRole = false; gateDraft = ''; gateMode = 'signin';
+      return afterSignIn(data.session);
+    };
     q('#gateForm').onsubmit = async e=>{
       e.preventDefault();
       btn.disabled = true;
+      if(!step && unified && q('#gateId').value.includes('@')) return emailSubmit();
       if(!step){
         const id = q('#gateId').value.trim();
-        if(!STUDENT_ID.test(id)) return fail('Enter your student number.');
+        if(!STUDENT_ID.test(id)) return fail(unified ? 'Enter your student number or email.' : 'Enter your student number.');
         const campus = q('#gateCampus')?.value || null;
         if(state.offline){
           // Offline, only a student already signed in on this device can get back in.
@@ -211,9 +265,33 @@ export function renderStudentGate(){
   return wrap;
 }
 
+/** Signed in with an email but no student number: add one (a lecturer or class rep who is also a student). */
+function renderLinkStudent(){
+  const wrap = document.createElement('div'); wrap.className = 'onboard';
+  wrap.innerHTML = `<div class="pagehead"><div><h2 class="pagetitle">Add your student number</h2>
+      <p class="pagesub">Signed in as ${esc(state.session.user.email)}. Add your student number to use the timetable next to your other role.</p></div></div>
+    <div class="gatewrap" id="linkGate"></div>`;
+  wrap.querySelector('#linkGate').appendChild(renderPasswordGate());
+  return wrap;
+}
+
+/** A signed-in student who wants a staff role signs in with an email first. */
+function renderAddRole(){
+  const wrap = document.createElement('div'); wrap.className = 'onboard';
+  wrap.innerHTML = `<div class="pagehead"><div><h2 class="pagetitle">Add a role</h2>
+      <p class="pagesub">Class rep, lecturer or admin? Sign in or create an account with your email. We then ask which role you need, and an admin approves it.</p></div></div>
+    <div class="gatewrap" id="roleGate"></div>
+    <p style="text-align:center;"><button class="btn secondary" id="roleCancel">Cancel</button></p>`;
+  wrap.querySelector('#roleGate').appendChild(renderPasswordGate());
+  setTimeout(()=>{ wrap.querySelector('#roleCancel').onclick = ()=>{ state.addingRole = false; render(); }; }, 0);
+  return wrap;
+}
+
 export function renderStudent(){
   const wrap = document.createElement('div');
   const student = state.currentStudent;
+  if(!student && state.session && state.caps.v6){ wrap.appendChild(renderLinkStudent()); return wrap; } // signed in with an email, no student number yet
+  if(student && state.addingRole && !state.session && state.caps.v6){ wrap.appendChild(renderAddRole()); return wrap; }
   if(!student){ wrap.appendChild(renderLanding(renderStudentGate())); return wrap; }
   const pageId = currentPage(myModules(student).length > 0);
 

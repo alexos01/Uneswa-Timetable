@@ -1,5 +1,9 @@
 import { CONTACT } from '../config.js';
-import { checkSemesterReset, ensureCampus, saveStudent, studentSignOut } from '../db.js';
+import { checkSemesterReset, ensureCampus, saveStudent } from '../db.js';
+import { signOutStudent } from './student-session.js';
+import { signOut } from './staff.js';
+import { showConsent } from './consent.js';
+import { roleLabel } from '../lib/workspaces.js';
 import { isNative, requestNotificationPermission } from '../platform.js';
 import { pushAvailable } from '../push.js';
 import { render } from '../render.js';
@@ -36,7 +40,11 @@ export function renderSettings(student, { exportPdf, exportCalendar } = {}){
           <select id="studentCampusSel">${state.campuses.map(c=>`<option value="${esc(c.id)}" ${c.id === state.campusId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
           <div class="muted" style="margin-top:4px;">Switching campus starts a new module list for that campus.</div></div>` : ''}
         <div class="kv"><span>Semester</span><b>${esc(state.meta.semester || 'Not set')}</b></div>
-        <div class="row" style="margin-top:12px;"><button class="btn secondary" id="switchStudentBtn">${state.caps.v4 ? 'Sign out' : 'Switch student'}</button></div>`)}
+        ${state.session ? `<div class="kv"><span>Email</span><b>${esc(state.session.user.email)}</b></div>
+          <div class="kv"><span>Role</span><b>${esc(state.staff ? roleLabel(state.staff.role) : state.myRequest?.status === 'pending' ? 'Waiting for approval' : 'Student')}</b></div>` : ''}
+        <div class="row" style="margin-top:12px;"><button class="btn secondary" id="switchStudentBtn">${state.caps.v4 ? 'Sign out' : 'Switch student'}</button>
+          ${state.caps.v6 && !state.session ? '<button class="btn secondary" id="addRoleBtn">Add a role</button>' : ''}</div>
+        ${state.caps.v6 && !state.session ? '<div class="muted" style="margin-top:6px;">Class rep, lecturer or admin? Add a role with your email. An admin approves it, and you switch between roles from the top of the page.</div>' : ''}`)}
       ${section('reminders', 'Reminders', `
         <label class="row" style="font-size:14px;"><input type="checkbox" id="notifToggle" ${state.notif.enabled ? 'checked' : ''}> Notify me before class starts</label>
         <div class="field" style="margin-top:10px;"><label for="notifMins">Minutes before</label>
@@ -62,6 +70,7 @@ export function renderSettings(student, { exportPdf, exportCalendar } = {}){
         + `<p style="margin:12px 0 4px;">Something wrong with a class time? Contact ${esc(CONTACT.name)} at <a href="mailto:${esc(CONTACT.email)}">${esc(CONTACT.email)}</a>.</p>`)}
       ${section('legal', 'About and privacy', `
         <p style="margin:0 0 8px;"><a href="terms.html" target="_blank" rel="noopener">Terms and Conditions</a><br><a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a></p>
+        <p style="margin:0 0 8px;"><a href="cookies.html" target="_blank" rel="noopener">Cookie Policy</a> · <button class="linkbtn" type="button" id="setCookies">Cookie settings</button></p>
         <p class="muted" style="margin:0 0 8px;">Student-built timetable app. Not an official University of Eswatini service.</p>
         <a class="btn small danger" id="setDelete" href="${esc(mailto)}">Ask for my data to be deleted</a>`)}
     </div></div>`;
@@ -79,13 +88,11 @@ export function renderSettings(student, { exportPdf, exportCalendar } = {}){
     render();
   };
   q('#switchStudentBtn').onclick = async ()=>{
-    if(state.caps.v4) await studentSignOut(student.id);
-    state.currentStudentId = null; state.currentStudent = null; state.page = '';
-    try{ localStorage.removeItem('uneswa_last_student'); }catch{}
-    history.replaceState(null, '', location.pathname + location.search);
-    document.dispatchEvent(new CustomEvent('timetable:changed')); // clears this student's reminders
-    render();
+    if(state.session) await signOut(); // the email account too: signing out signs out of everything
+    else{ await signOutStudent(); state.tab = 'student'; render(); }
   };
+  q('#addRoleBtn')?.addEventListener('click', ()=>{ state.addingRole = true; render(); window.scrollTo(0, 0); });
+  q('#setCookies').onclick = ()=>showConsent({ force:true });
   const saveNotif = ()=>{
     try{ localStorage.setItem('uneswa_notif', JSON.stringify(state.notif)); }catch{}
     document.dispatchEvent(new CustomEvent('timetable:changed'));

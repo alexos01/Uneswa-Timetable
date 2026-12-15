@@ -88,8 +88,21 @@ The live project was created by hand, so it has no migration history. The files 
 3. Run `002_announcements_and_notices.sql`.
 4. Run `003_class_reps_late_notices_push.sql`.
 5. Reload the app. Campuses, the Lecturer, Class rep and Staff tabs, announcements and "running late" notices switch on by themselves.
+6. Then run `004` (student passwords), `005` (levels, study plan, official PDFs) and `006` (one login and role requests) in that order.
 
 Until the migrations run, the app works as it did before: one campus (Kwaluseni), and any login counts as admin. Each feature checks for its migration first, so running them one at a time is fine.
+
+### One login and roles (migration 006)
+
+After running `004`, `005` and then `006_role_requests.sql`, there is one sign-in page for everyone. A student number goes down the student path; an email asks for a password. After creating an account the person says what they are. Student works at once. Lecturer, class rep and admin are **requests**: a campus admin approves lecturer and class rep requests for their campus under **Admin → Role requests**, and only a super admin approves an admin request. Nobody can give themselves a role. A person with more than one role (for example a student who is a class rep) sees a switcher at the top of the page. Until `006` runs, the separate Student and Staff tabs stay.
+
+### Notifications
+
+The bell in the header shows how many announcements and class notices you have not read yet. Opening the page marks them read, per person, on that device.
+
+### Cookies
+
+The app sets no advertising or tracking cookies. A notice on first visit lets people allow optional content (Google Fonts, and photos from uneswa.ac.sz) or choose essential only; `cookies.html` lists everything stored. Change `consent-fonts.js` and `js/lib/consent.js` together if you add another outside service, and bump `CONSENT_VERSION` so people are asked again.
 
 ### Push notifications (web)
 
@@ -99,7 +112,7 @@ The phone apps schedule reminders on the device. In a browser, reminders and lat
 
 | Role | Can do |
 | --- | --- |
-| Student | Sign in with student number and password (before migration 004: student number only), pick modules, read everything, download a course's timetable |
+| Student | Sign in with student number and password (before migration 004: student number only); requests more roles from Settings, pick modules, read everything, download a course's timetable |
 | Lecturer | Move sessions and post notices (running late, test, cancelled, moved…) for their assigned modules, for all their courses or one |
 | Class rep | What a lecturer can do for their assigned modules, plus announcements to those modules' courses |
 | Campus admin | Everything on their own campus: timetables, CSV and AI imports, the official timetable PDF, students and their passwords, semester reset, announcements, lecturers, class reps |

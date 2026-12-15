@@ -3,6 +3,8 @@ import { render, setTab } from '../render.js';
 import { state } from '../state.js';
 import { esc, toast } from '../util.js';
 import { renderAdmin } from './admin.js';
+import { loadRequestCount } from './admin-requests.js';
+import { signOutStudent } from './student-session.js';
 import { ROLE_LABEL } from './admin-staff.js';
 import { renderLecturer } from './lecturer.js';
 import { renderRep } from './rep.js';
@@ -27,10 +29,13 @@ export function renderRoleTab(role){
   return role==='lecturer' ? renderLecturer() : renderRep();
 }
 
-async function afterSignIn(session){
+export async function afterSignIn(session){
   await loadStaff(session);
   if(state.staff?.campus_id && state.staff.role!=='super_admin') await ensureCampus(state.staff.campus_id);
+  if(state.staff && ['campus_admin', 'super_admin'].includes(state.staff.role)) await loadRequestCount();
   if(state.staff && TAB_FOR[state.staff.role] && state.caps.campuses){ await setTab(TAB_FOR[state.staff.role]); return; }
+  // One login: someone with no role yet is asked what they are.
+  if(!state.staff && state.caps.v6){ await setTab('onboarding'); return; }
   render();
 }
 
@@ -49,9 +54,12 @@ function renderWrongTab(){
   return wrap;
 }
 
+/** Signs out of everything on this device: the email account and, with one login, the student too. */
 export async function signOut(){
   await sb.auth.signOut();
-  state.session = null; state.staff = null;
+  state.session = null; state.staff = null; state.myRequest = null; state.addingRole = false;
+  if(state.caps.v6 && state.currentStudent) await signOutStudent();
+  if(state.caps.v6) state.tab = 'student';
   render();
 }
 
@@ -103,7 +111,7 @@ function renderSignIn(title){
 }
 
 /** Shown after sign-up when the project requires the email address to be confirmed first. */
-function renderVerifyEmail(email, back){
+export function renderVerifyEmail(email, back){
   const card = document.createElement('div'); card.className = 'adminlock card'; card.id = 'verifyCard';
   card.innerHTML = `<h2 style="justify-content:center;"><span class="htitle">Check your email</span></h2>
     <p>We sent a confirmation link to <b>${esc(email)}</b>. Open it to confirm your address, then come back and sign in.</p>

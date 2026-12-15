@@ -86,6 +86,28 @@
       tables.student_sessions = sessions().filter(x=>x.student_id!==args.p_id);
       return { data:null, error:null };
     },
+    request_role(args, ctx){
+      if(!ctx.uid) return { data:null, error:{ code:'42501', message:'Sign in first' } };
+      if((ctx.tables.staff||[]).some(x=>x.user_id===ctx.uid)) return { data:null, error:{ message:'This account already has a role' } };
+      const u = ctx.users.find(x=>x.id===ctx.uid);
+      const reqs = tables.role_requests = (tables.role_requests||[]).filter(r=>!(r.user_id===ctx.uid && r.status==='pending'));
+      const row = { id:uuid(), user_id:ctx.uid, email:u?.email, display_name:args.p_name||null, role:args.p_role, campus_id:args.p_campus, student_id:args.p_student_id||null, note:args.p_note||null, status:'pending', created_at:new Date().toISOString() };
+      reqs.push(row);
+      return { data:clone(row), error:null };
+    },
+    decide_role_request(args, ctx){
+      const row = (tables.role_requests||[]).find(r=>r.id===args.p_id);
+      const me = (ctx.tables.staff||[]).find(x=>x.user_id===ctx.uid);
+      if(!row || row.status!=='pending') return { data:null, error:{ message:'That request was already decided' } };
+      const ok = me && (me.role==='super_admin' || (row.role!=='campus_admin' && me.role==='campus_admin' && me.campus_id===row.campus_id));
+      if(!ok) return { data:null, error:{ code:'42501', message:'Only an admin of this campus can decide this request' } };
+      row.status = args.p_approve ? 'approved' : 'rejected';
+      if(args.p_approve){
+        ctx.tables.staff = ctx.tables.staff.filter(x=>x.user_id!==row.user_id);
+        ctx.tables.staff.push({ user_id:row.user_id, role:row.role, campus_id:row.campus_id, email:row.email, display_name:row.display_name });
+      }
+      return { data:clone(row), error:null };
+    },
     grant_staff_role(args, ctx){
       const u = ctx.users.find(x=>x.email===args.p_email);
       if(!u) return { data:null, error:{ message:`No account uses ${args.p_email}. Ask them to create one under Staff sign in first.` } };

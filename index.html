@@ -20,9 +20,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>UNESWA Timetable</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600..800&display=swap" rel="stylesheet">
+<script src="consent-fonts.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/jspdf.plugin.autotable.min.js"></script>
@@ -34,8 +32,11 @@
     <img class="mark" src="icons/icon-192.png" alt="" width="46" height="46">
     <div><h1>UNESWA Timetable</h1><small id="semesterLabel">Loading…</small></div>
   </div>
-  <button class="installbtn" id="installBtn" hidden>Install app</button>
-  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+  <div class="topright">
+    <button class="installbtn" id="installBtn" hidden>Install app</button>
+    <button class="bell" id="bellBtn" hidden aria-label="Notifications"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17h12l-1.5-2V10a4.5 4.5 0 0 0-9 0v5zM10 20a2 2 0 0 0 4 0"/></svg><span class="bellbadge" hidden></span></button>
+  <nav class="tabs" id="tabs" aria-label="Workspaces"></nav>
+  </div>
 </div>
 <main id="main"></main>
 <footer class="sitefooter" id="footer"></footer>

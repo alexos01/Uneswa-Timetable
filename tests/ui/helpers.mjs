@@ -45,7 +45,8 @@ export async function openApp(browser, baseUrl, seed, { viewport={ width:1280, h
   await context.route(/^https?:\/\/(?!localhost)/, route=>route.abort()); // no outside network in tests
   await page.addInitScript(([s, ls])=>{
     window.__FAKE_DB__ = s;
-    for(const [k,v] of Object.entries(ls)) window.localStorage.setItem(k, v);
+    if(!('uneswa_consent' in ls) && window.localStorage.getItem('uneswa_consent') === null) window.localStorage.setItem('uneswa_consent', JSON.stringify({ v:1, choice:'all', at:'2026-12-15T00:00:00.000Z' })); // pass uneswa_consent: '' to see the cookie notice
+    for(const [k,v] of Object.entries(ls)) if(k !== 'uneswa_consent' || window.localStorage.getItem(k) === null) window.localStorage.setItem(k, v); // the cookie choice, once made, is kept across reloads
   }, [seed, localStorage]);
   if(initScript) await page.addInitScript(initScript);
   if(beforeLoad) await beforeLoad({ context, page });

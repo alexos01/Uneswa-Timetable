@@ -1,3 +1,4 @@
+import { externalAllowed } from './consent.js';
 import { esc } from '../util.js';
 import { state } from '../state.js';
 
@@ -45,7 +46,7 @@ export const FAQ = [
 ];
 
 const icon = name=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
-const photo = (src, cls)=>`<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+const photo = (src, cls)=>!externalAllowed() ? `<span class="${cls} nophoto" aria-hidden="true"></span>` : `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
 
 /** Wraps the sign-in form (`gate`) in the welcome page. */
 export function renderLanding(gate){

@@ -3,7 +3,9 @@ import { state } from './state.js';
 import { esc } from './util.js';
 import { renderRoleTab, renderStaff } from './views/staff.js';
 import { renderStudent } from './views/student.js';
-import { renderAnnouncements, studentAnnouncements } from './views/announcements.js';
+import { renderAnnouncements, studentAnnouncements, renderNotifications, updateBell } from './views/announcements.js';
+import { renderOnboarding } from './views/onboarding.js';
+import { workspacesFor } from './lib/workspaces.js';
 import { renderFooter } from './views/footer.js';
 
 /* Config gate */
@@ -20,7 +22,18 @@ const SUPABASE_ANON_KEY = "YOUR-ANON-PUBLIC-KEY";</pre>
 }
 
 /* Tabs */
+/** One login for everyone once migration 006 is in; older databases keep the separate Student and Staff tabs. */
+export const isUnified = ()=>!!state.caps.v6;
+const signedIn = ()=>!!(state.currentStudent || state.session);
+
 function tabList(){
+  if(isUnified()){
+    const needsRole = !!state.session && !state.staff;
+    const tabs = workspacesFor({ student:state.currentStudent, staffRole:state.staff?.role, needsRole, pending:state.myRequest?.status === 'pending' }).map(w=>[w.tab, w.label]);
+    if(!tabs.length) tabs.push(['student', 'Student']);
+    if(signedIn() && state.caps.notices) tabs.push(['announcements', 'Notifications']);
+    return tabs;
+  }
   const tabs = [['student','My Timetable']];
   if(state.caps.notices) tabs.push(['announcements', 'Announcements']);
   // Lecturers and class reps sign in under Staff; their tab appears once they have.
@@ -42,6 +55,20 @@ export async function setTab(t){
 
 function renderTabs(){
   const el = document.getElementById('tabs');
+  const bell = document.getElementById('bellBtn');
+  if(isUnified()){
+    // Workspaces are a switcher that only appears when there is more than one; notifications live in the bell.
+    const spaces = tabList().filter(([id])=>id !== 'announcements');
+    el.hidden = spaces.length < 2;
+    el.innerHTML = spaces.map(([id,label])=>`<button data-tab="${id}" id="tab-${id}" class="${state.tab===id?'active':''}" ${state.tab===id ? 'aria-current="page"' : ''}>${esc(label)}</button>`).join('');
+    el.querySelectorAll('button').forEach(b=>{ b.onclick = ()=>setTab(b.getAttribute('data-tab')); });
+    bell.hidden = !(signedIn() && state.caps.notices);
+    bell.classList.toggle('active', state.tab === 'announcements');
+    bell.onclick = ()=>setTab('announcements');
+    updateBell();
+    return;
+  }
+  bell.hidden = true; el.hidden = false;
   el.innerHTML = tabList().map(([id,label])=>{
     const count = id==='announcements' ? studentAnnouncements().length : 0;
     return `<button data-tab="${id}" id="tab-${id}" class="${state.tab===id?'active':''}">${esc(label)}${count?` <span class="tabcount">${count}</span>`:''}</button>`;
@@ -63,6 +90,7 @@ function semesterLine(){
 /** Refreshes the header line (campus, semester, offline) without redrawing the page. */
 export function renderStatus(){
   document.getElementById('semesterLabel').textContent = semesterLine();
+  updateBell();
   document.body.classList.toggle('is-offline', !!state.offline);
 }
 
@@ -73,7 +101,8 @@ export function render(){
   if(!sb){ main.appendChild(renderNoConfig()); return; }
   if(!tabList().some(([id])=>id===state.tab)) state.tab = ['lecturer','rep'].includes(state.tab) ? 'staff' : 'student'; // e.g. after signing out
   renderTabs();
-  if(state.tab==='announcements' && state.caps.notices) main.appendChild(renderAnnouncements());
+  if(state.tab==='announcements' && state.caps.notices) main.appendChild(isUnified() ? renderNotifications() : renderAnnouncements());
+  else if(state.tab==='onboarding') main.appendChild(renderOnboarding());
   else if(state.tab==='lecturer') main.appendChild(renderRoleTab('lecturer'));
   else if(state.tab==='rep') main.appendChild(renderRoleTab('class_rep'));
   else if(state.tab==='staff') main.appendChild(renderStaff());

@@ -20,8 +20,9 @@ async function studentSignIn(page, ready = '#facSel'){
   await page.waitForSelector(ready);
 }
 async function staffSignIn(page, email, tab='#tab-staff'){
-  await page.click(tab); await page.fill('#adminEmail', email); await page.fill('#adminPass', 'secret');
-  await page.click('#adminGoBtn'); await page.waitForSelector('#signOutBtn');
+  if(await page.locator(tab).count()){ await page.click(tab); await page.fill('#adminEmail', email); await page.fill('#adminPass', 'secret'); await page.click('#adminGoBtn'); }
+  else { await page.fill('#gateId', email); await page.fill('#gatePass', 'secret'); await page.click('#gateGo'); } // one login page
+  await page.waitForSelector('#signOutBtn');
 }
 
 test('before migration 005 there is no level picker, study plan or PDF list', async ()=>{
@@ -164,7 +165,7 @@ test('exams: repeated rows show once, only the student\'s own course, and the gr
   assert.ok(box.x >= col.x - 1 && box.x + box.width <= col.x + col.width + 1, 'in the Monday column');
   await page.uncheck('[data-layer=exams]');
   assert.equal(await page.locator('.cell-exam').count(), 0);
-  await page.click('[data-page=exams]');
+  await page.click('[data-page=exams]'); await page.waitForSelector('.examrow');
   const rows = await page.locator('.examrow').allTextContents();
   assert.equal(rows.length, 2, `the 2026 exam and one 2099 exam: ${rows}`);
   await page.click('#examsOnGrid'); // the exams page links back to the timetable, on the exam week
@@ -408,7 +409,7 @@ test('settings: account, reminders, default view, install, help and legal links'
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('uneswa_notif') || '{}').minutesBefore === 25);
   await page.selectOption('#defView', 'agenda');
   await page.waitForFunction(()=>localStorage.getItem('uneswa_view') === 'agenda');
-  assert.deepEqual(await page.$$eval('#set-legal a[target=_blank]', a=>a.map(x=>x.getAttribute('href'))), ['terms.html', 'privacy.html']);
+  assert.deepEqual(await page.$$eval('#set-legal a[target=_blank]', a=>a.map(x=>x.getAttribute('href'))), ['terms.html', 'privacy.html', 'cookies.html']);
   assert.match(await page.getAttribute('#setDelete', 'href'), /^mailto:.*202100123/);
   assert.ok(await page.locator('#set-help .faq').count() >= 4);
   await page.click('[data-page=home]'); await page.waitForSelector('.planner');

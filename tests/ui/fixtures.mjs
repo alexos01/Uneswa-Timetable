@@ -110,3 +110,11 @@ export function v5Seed(){
   ];
   return s;
 }
+
+/** After migration 006: one login for everyone, and role requests. */
+export function v6Seed(){
+  const s = v5Seed();
+  s.schemaVersion = 6;
+  s.tables.role_requests = [];
+  return s;
+}

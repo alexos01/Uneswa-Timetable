@@ -114,10 +114,11 @@ test('a campus admin resets a password: the student is signed out and chooses a 
   await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
 
-  await page.click('#tab-staff');
-  await page.fill('#adminEmail', 'kadmin@test.local');
-  await page.fill('#adminPass', 'secret');
-  await page.click('#adminGoBtn');
+  if(await page.locator('#tab-staff').count()){ // older database: a separate Staff tab
+    await page.click('#tab-staff'); await page.fill('#adminEmail', 'kadmin@test.local'); await page.fill('#adminPass', 'secret'); await page.click('#adminGoBtn');
+  } else { // one login page
+    await page.fill('#gateId', 'kadmin@test.local'); await page.fill('#gatePass', 'secret'); await page.click('#gateGo');
+  }
   await page.click('[data-t="students"]');
   await page.waitForSelector('[data-reset="202100703"]');
   assert.match(await page.textContent('#stuRows'), /Forgetful/, 'admins still read the students table');
