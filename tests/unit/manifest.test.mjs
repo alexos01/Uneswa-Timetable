@@ -41,7 +41,7 @@ test('shortcuts open real views of the app', ()=>{
   for(const s of manifest.shortcuts){
     assert.ok(s.name && s.short_name);
     const q = parseLaunch(new URL(s.url, 'https://example.test/').search);
-    assert.ok(q.tab || q.view, `${s.url} sets a tab or a view`);
+    assert.ok(q.tab || q.view || q.page, `${s.url} sets a tab, a view or a page`);
   }
 });
 test('the page is wired to the manifest, theme colour and apple touch icon, and the legal pages exist', ()=>{

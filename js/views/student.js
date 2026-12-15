@@ -19,8 +19,11 @@ import { renderLanding } from './landing.js';
 import { termsLabel, recordAcceptance } from '../lib/legal.js';
 import { renderToday } from './today.js';
 import { renderTasks } from './tasks.js';
+import { currentPage, goToPage, renderSubnav } from './subnav.js';
+import { renderSettings } from './settings.js';
 import { colorsFor } from '../lib/subjects.js';
-import { examsFor } from '../lib/weekview.js';
+import { examsFor, dateOf, isoOf, mondayOf } from '../lib/weekview.js';
+import { nextExam } from '../lib/agenda.js';
 import { renderOfficialDocuments } from './documents.js';
 import { mergeSessions, searchModules, sortSessions, subjectOf } from '../lib/modules.js';
 import { buildCalendar } from '../lib/calendar.js';
@@ -212,42 +215,29 @@ export function renderStudent(){
   const wrap = document.createElement('div');
   const student = state.currentStudent;
   if(!student){ wrap.appendChild(renderLanding(renderStudentGate())); return wrap; }
+  const pageId = currentPage(myModules(student).length > 0);
 
   if(state.resetNotice){
     const n=document.createElement('div'); n.className='notice';
-    n.innerHTML = `<span>A new semester has started (${esc(state.meta.semester)}), so your module list was cleared. Choose your modules again below.</span>
+    n.innerHTML = `<span>A new semester has started (${esc(state.meta.semester)}), so your module list was cleared. Choose your modules again.</span>
       <button class="btn small secondary" id="dismissNotice">Got it</button>`;
     wrap.appendChild(n);
     setTimeout(()=>{ document.getElementById('dismissNotice').onclick=()=>{ state.resetNotice=false; render(); }; },0);
   }
 
-  const idbar=document.createElement('div');
-  idbar.className='row'; idbar.style.marginBottom='14px'; idbar.style.justifyContent='space-between';
-  idbar.innerHTML = `<span class="muted">Signed in as <b>${esc(student.name||student.id)}</b> (${esc(student.id)})</span>
-    <span class="row">${state.caps.campuses ? `<label class="campusswitch">Campus <select id="studentCampusSel">${state.campuses.map(c=>`<option value="${esc(c.id)}" ${c.id===state.campusId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>` : ''}
-    <button class="btn small secondary" id="switchStudentBtn">${state.caps.v4 ? 'Sign out' : 'Switch student'}</button></span>`;
-  wrap.appendChild(idbar);
-  setTimeout(()=>{
-    const csel = document.getElementById('studentCampusSel');
-    if(csel) csel.onchange = async e=>{
-      if(!confirm('Switching campus starts a new module list for that campus. Continue?')){ e.target.value = state.campusId; return; }
-      await ensureCampus(e.target.value);
-      student.campus_id = e.target.value;
-      checkSemesterReset(student);
-      student.module_ids = [];
-      await saveStudent(student);
-      document.dispatchEvent(new CustomEvent('timetable:changed'));
-      render();
-    };
-    document.getElementById('switchStudentBtn').onclick=async ()=>{
-      if(state.caps.v4) await studentSignOut(student.id);
-      state.currentStudentId=null; state.currentStudent=null;
-      try{ localStorage.removeItem('uneswa_last_student'); }catch{}
-      document.dispatchEvent(new CustomEvent('timetable:changed')); // clears this student's reminders
-      render();
-    };
-  },0);
+  const who = document.createElement('div'); who.className = 'whobar';
+  who.innerHTML = `<span class="muted">Signed in as <b>${esc(student.name || student.id)}</b> (${esc(student.id)})</span>`;
+  wrap.appendChild(who);
+  wrap.appendChild(renderSubnav(pageId, student));
+  const body = document.createElement('div'); body.className = 'pagebody page-' + pageId; body.id = 'page-' + pageId;
+  body.appendChild(({ home:homePage, modules:modulesPage, tasks:tasksPage, exams:examsPage, settings:settingsPage })[pageId](student));
+  wrap.appendChild(body);
+  return wrap;
+}
 
+/* Timetable: what is next, today, changes from lecturers, and the timetable in four views. */
+function homePage(student){
+  const page = document.createElement('div');
   const nc = nextClass(student);
   const banner=document.createElement('div');
   if(nc){
@@ -260,19 +250,33 @@ export function renderStudent(){
   } else {
     banner.className='today-banner empty';
     banner.innerHTML = `<h2 class="next">No classes yet</h2>
-      <div class="subd">Pick your faculty and course below and your week fills in.</div>`;
+      <div class="subd">Choose your course and tick your modules, and your week fills in.</div>
+      <p style="margin:10px 0 0;"><button class="btn small" id="goModules">Pick my modules</button></p>`;
   }
-  wrap.appendChild(banner);
+  page.appendChild(banner);
+  page.querySelector('#goModules')?.addEventListener('click', ()=>goToPage('modules'));
   {
     const mods = mySessions(student), colors = colorsFor(mods.map(m=>m.code));
     if(mods.length || myExams(student).length || (state.caps.v5 && (student.tasks || []).length)){
-      wrap.appendChild(renderToday({ student, classes:mods, exams:myExams(student), tasks:state.caps.v5 ? (student.tasks || []) : [], plan:student.study_plan || [], colors, tasksEnabled:state.caps.v5 }));
+      page.appendChild(renderToday({ student, classes:mods, exams:myExams(student), tasks:state.caps.v5 ? (student.tasks || []) : [], plan:student.study_plan || [], colors, tasksEnabled:state.caps.v5 }));
     }
   }
 
-  const grid2=document.createElement('div'); grid2.className='grid2';
+  if(state.caps.notices){
+    const sessions = myModules(student);
+    page.appendChild(renderNoticeList([...new Set(sessions.map(m=>m.code))], { title:'Coming up: tests and class changes', sessions }));
+  }
+  page.appendChild(renderWeekGrid(student));
+  const pdfCard = renderTimetablePdfCard();
+  if(pdfCard) page.appendChild(pdfCard);
+  return page;
+}
 
-  const left=document.createElement('div');
+/* Modules: pick the course and tick the modules; see what is registered. */
+function modulesPage(student){
+  const page = document.createElement('div');
+  const grid2 = document.createElement('div'); grid2.className = 'grid2';
+  const left = document.createElement('div');
   let step = 1; // the picker's numbered steps; Level only exists once migration 005 is run
   left.innerHTML = `
     <div class="card">
@@ -295,36 +299,12 @@ export function renderStudent(){
       <div class="field"><label>Search by module code</label><input id="modSearch" value="${esc(state.searchQuery)}" placeholder="e.g. CSC211"></div>
       <label class="row searchscope"><input type="checkbox" id="searchAll" ${state.searchAllCourses?'checked':''}> Include other courses (electives)</label>
       <div class="modlist" id="searchList" style="max-height:200px;"></div>
-    </div>
-    <div class="card">
-      <h2><span class="htitle">Reminders</span></h2>
-      <label class="row" style="font-size:13px;"><input type="checkbox" id="notifToggle" ${state.notif.enabled?'checked':''}> Notify me before class starts</label>
-      <div class="field" style="margin-top:10px;"><label>Minutes before</label>
-        <div class="row minsrow"><input id="notifMins" type="number" inputmode="numeric" min="${MIN_MINUTES_BEFORE}" max="${MAX_MINUTES_BEFORE}" step="1" value="${state.notif.minutesBefore}"> <span class="muted">minutes</span></div>
-        <div class="row minsrow" style="margin-top:6px;">${MINUTES_SHORTCUTS.map(m=>`<button class="btn small secondary" data-mins="${m}">${m}</button>`).join('')}</div></div>
-      <div class="muted">${reminderHelp()}</div>
     </div>`;
   grid2.appendChild(left);
-
-  const right=document.createElement('div');
+  const right = document.createElement('div');
   right.appendChild(renderMyCourses(student));
-  if(state.caps.notices){
-    const sessions = myModules(student);
-    right.appendChild(renderNoticeList([...new Set(sessions.map(m=>m.code))], { title:'Coming up: tests and class changes', sessions }));
-  }
-  right.appendChild(renderWeekGrid(student));
-  right.appendChild(renderExamsCard(student));
-  if(state.caps.v5){
-    const mods = mySessions(student);
-    right.appendChild(renderTasks(student, { colors:colorsFor(mods.map(m=>m.code)), codes:[...new Set(mods.map(m=>m.code))].sort() }));
-    right.appendChild(renderStudyPlan(student));
-  }
-  const officialDocs = renderOfficialDocuments();
-  if(officialDocs) right.appendChild(officialDocs);
   grid2.appendChild(right);
-  wrap.appendChild(grid2);
-  const pdfCard = renderTimetablePdfCard();
-  if(pdfCard) wrap.appendChild(pdfCard);
+  page.appendChild(grid2);
 
   setTimeout(()=>{
     const facSel = document.getElementById('facSel');
@@ -372,37 +352,39 @@ export function renderStudent(){
     document.getElementById('modSearch').oninput = e=>renderSearchList(student, e.target.value);
     document.getElementById('searchAll').onchange = e=>{ state.searchAllCourses = e.target.checked; renderSearchList(student, state.searchQuery); };
     if(state.searchQuery) renderSearchList(student, state.searchQuery);
-    const nt=document.getElementById('notifToggle');
-    const saveNotif = ()=>{
-      try{ localStorage.setItem('uneswa_notif', JSON.stringify(state.notif)); }catch{}
-      document.dispatchEvent(new CustomEvent('timetable:changed'));
-    };
-    nt.onchange = async (e)=>{
-      state.notif.enabled = e.target.checked;
-      if(e.target.checked){
-        const granted = await requestNotificationPermission().catch(()=>false);
-        if(!granted){ state.notif.enabled=false; e.target.checked=false; toast('Notifications are turned off for this app in your phone or browser settings'); }
-        else toast(`You'll be reminded ${state.notif.minutesBefore} minutes before each class`);
-      }
-      saveNotif();
-    };
-    const minsInput = document.getElementById('notifMins');
-    const setMins = n=>{ minsInput.value = n; if(n===state.notif.minutesBefore) return; state.notif.minutesBefore = n; saveNotif(); };
-    minsInput.onchange = ()=>{
-      const n = parseMinutesBefore(minsInput.value);
-      if(n===null){ toast(`Choose between ${MIN_MINUTES_BEFORE} and ${MAX_MINUTES_BEFORE} minutes`); minsInput.value = state.notif.minutesBefore; return; }
-      setMins(n);
-    };
-    document.querySelectorAll('[data-mins]').forEach(b=>{ b.onclick = ()=>setMins(Number(b.dataset.mins)); });
   },0);
-
-  return wrap;
+  return page;
 }
 
-function reminderHelp(){
-  if(isNative) return 'Reminders arrive even when the app is closed, including the evening before a test.';
-  if(pushAvailable()) return 'Reminders, and alerts when a class is late, cancelled or moved, arrive even when this page is closed. On an iPhone, first add this site to your Home Screen (Share → Add to Home Screen) and open it from there.';
-  return 'In a browser, reminders only arrive while this page is open. Install the Android or iPhone app to get them when it is closed.';
+/* Tasks and study plan. */
+function tasksPage(student){
+  const page = document.createElement('div');
+  const grid2 = document.createElement('div'); grid2.className = 'grid2 even';
+  const mods = mySessions(student);
+  const left = document.createElement('div'), right = document.createElement('div');
+  left.appendChild(renderTasks(student, { colors:colorsFor(mods.map(m=>m.code)), codes:[...new Set(mods.map(m=>m.code))].sort() }));
+  right.appendChild(renderStudyPlan(student));
+  grid2.append(left, right);
+  page.appendChild(grid2);
+  return page;
+}
+
+/* Exams: the student's own exams, a way to see them on the week grid, and the official PDFs. */
+function examsPage(student){
+  const page = document.createElement('div');
+  const grid2 = document.createElement('div'); grid2.className = 'grid2 even';
+  const left = document.createElement('div'), right = document.createElement('div');
+  left.appendChild(renderExamsCard(student));
+  const officialDocs = renderOfficialDocuments();
+  if(officialDocs) right.appendChild(officialDocs);
+  else right.innerHTML = '<div class="card"><h2><span class="htitle">Official timetables</span></h2><div class="muted">No official PDFs have been released for your campus yet.</div></div>';
+  grid2.append(left, right);
+  page.appendChild(grid2);
+  return page;
+}
+
+function settingsPage(student){
+  return renderSettings(student, { exportPdf, exportCalendar });
 }
 
 export function groupModulesByCode(mods){
@@ -568,5 +550,15 @@ export function renderExamsCard(student){
       <span>${e.exam_date?formatDay(e.exam_date):'Date to be confirmed'} · ${esc(e.start_time||'')}</span>`;
     card.appendChild(row);
   });
+  if(exams.length){
+    const row = document.createElement('div'); row.className = 'row'; row.style.marginTop = '12px';
+    row.innerHTML = '<button class="btn secondary" id="examsOnGrid">Show on my timetable</button>';
+    row.firstChild.onclick = ()=>{
+      const today = isoOf(new Date()), e = nextExam(exams, today) || exams[0];
+      if(e?.exam_date){ state.viewMode = 'week'; state.weekMonday = isoOf(mondayOf(dateOf(e.exam_date))); state.dayIso = e.exam_date; state.weekLayers = { ...state.weekLayers, exams:true }; }
+      goToPage('home');
+    };
+    card.appendChild(row);
+  }
   return card;
 }

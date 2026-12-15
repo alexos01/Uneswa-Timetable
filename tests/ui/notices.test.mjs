@@ -112,6 +112,7 @@ test('a notice for one course reaches only the students taking the module on tha
     s.tables.class_notices = [n];
     s.tables.students = students;
     const { page: p, errors: errs } = await openApp(browser, server.url, s, { fixedTime:'2026-10-23T06:30:00', localStorage: signedInAs(s, id) });
+    await p.click('[data-page=home]');
     await p.waitForSelector('table.grid');
     const text = await p.textContent('#main');
     assert.equal(/Class cancelled/.test(text), sees, `${id} ${sees ? 'sees' : 'does not see'} the BCom cancellation`);

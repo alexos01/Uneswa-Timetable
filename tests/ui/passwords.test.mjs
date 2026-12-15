@@ -38,14 +38,17 @@ test('a new student chooses a password, stays signed in on this device, and need
   assert.doesNotMatch(stored, /secret1/, 'the password is not kept on the device');
   assert.match(stored, /uneswa_student_token/);
 
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.locator('#modList .modrow', { hasText:'CSC211' }).locator('input').check();
   await page.waitForFunction(()=>window.__FAKE_TABLES__.students.find(s=>s.id==='202100700').module_ids.length === 1);
   await page.addInitScript(t=>{ window.__FAKE_DB__.tables = t; }, await tables(page)); // the fake server keeps its data over the reload
   await page.reload();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod'); // straight back in, no password
 
+  await page.click('[data-page=settings]');
   await page.click('#switchStudentBtn');
   await page.waitForSelector('#gateId');
   assert.equal((await tables(page)).student_sessions.length, 0, 'signing out ends the session on the server');
@@ -56,6 +59,7 @@ test('a new student chooses a password, stays signed in on this device, and need
   assert.match(await gateError(page), /Wrong password\. 4 more tries/);
   await page.fill('#gatePass', 'secret1');
   await page.click('#gateGo');
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
   assert.match(await page.textContent('table.grid'), /CSC211/);
   assert.deepEqual(errors, []);
@@ -74,6 +78,7 @@ test('a student from before passwords is asked to choose one and keeps their mod
   await page.fill('#gatePass2', 'mine123');
   await page.check('#gateTerms');
   await page.click('#gateGo');
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
   assert.match(await page.textContent('table.grid'), /CSC211/);
   assert.match(await page.textContent('#main'), /Signed in as Old Student/);
@@ -106,6 +111,7 @@ test('a campus admin resets a password: the student is signed out and chooses a 
   seed.tables.students = [{ id:'202100703', name:'Forgetful', campus_id:'kwaluseni', module_ids:['k1'], semester_version:1, history:[] }];
   seed.tables.student_credentials = [{ student_id:'202100703', password:'forgot1', failed_attempts:0, locked_until:null }];
   const { page, errors } = await openApp(browser, server.url, seed, { localStorage: signedInAs(seed, '202100703') });
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
 
   await page.click('#tab-staff');
@@ -121,6 +127,7 @@ test('a campus admin resets a password: the student is signed out and chooses a 
 
   // Back on the student's side, the next save finds the device signed out.
   await page.click('#tab-student');
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.locator('#modList .modrow', { hasText:'MAT111' }).locator('input').click(); // the page turns into sign-in, so not check()
@@ -132,6 +139,7 @@ test('a campus admin resets a password: the student is signed out and chooses a 
   await page.fill('#gatePass2', 'newpass1');
   await page.check('#gateTerms');
   await page.click('#gateGo');
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
   assert.match(await page.textContent('table.grid'), /CSC111/);
   assert.deepEqual(errors, []);
@@ -142,13 +150,16 @@ test('offline, a signed-in student still opens and changes their timetable; sign
   seed.tables.students = [{ id:'202100704', name:'Offline', campus_id:'kwaluseni', module_ids:['k1'], semester_version:1, history:[] }];
   seed.tables.student_credentials = [{ student_id:'202100704', password:'offline1', failed_attempts:0, locked_until:null }];
   const { page, context, errors } = await openApp(browser, server.url, seed, { localStorage: signedInAs(seed, '202100704') });
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
   await page.waitForFunction(()=>new Promise(r=>{ const q = indexedDB.open('uneswa-timetable'); q.onsuccess = ()=>{
     const g = q.result.transaction('kv').objectStore('kv').get('student:202100704'); g.onsuccess = ()=>r(!!g.result); }; }));
 
   await context.addInitScript(()=>{ window.__FAKE_DB__.failNetwork = true; });
   await page.reload();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.locator('#modList .modrow', { hasText:'MAT111' }).locator('input').check();
@@ -158,6 +169,7 @@ test('offline, a signed-in student still opens and changes their timetable; sign
   await page.waitForFunction(()=>window.__FAKE_TABLES__.students.find(s=>s.id==='202100704').module_ids.includes('k4'));
 
   await page.evaluate(()=>{ window.__FAKE_DB__.failNetwork = true; window.dispatchEvent(new Event('offline')); });
+  await page.click('[data-page=settings]');
   await page.click('#switchStudentBtn');
   await page.waitForSelector('#gateId');
   await page.fill('#gateId', '202100704');

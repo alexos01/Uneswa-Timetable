@@ -29,6 +29,7 @@
   "shortcuts": [
     { "name": "Today", "short_name": "Today", "description": "Open today's classes and tasks", "url": "./?view=day&source=shortcut" },
     { "name": "Agenda", "short_name": "Agenda", "description": "What is coming up in the next two weeks", "url": "./?view=agenda&source=shortcut" },
+    { "name": "Tasks", "short_name": "Tasks", "description": "Homework, assignments and your study plan", "url": "./?page=tasks&source=shortcut" },
     { "name": "Announcements", "short_name": "News", "description": "Notices from your lecturers and campus", "url": "./?tab=announcements&source=shortcut" }
   ]
 }

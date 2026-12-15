@@ -7,7 +7,7 @@ let server, browser;
 before(async ()=>{ server = await startServer(); browser = await launch(); });
 after(async ()=>{ await browser?.close(); await server?.close(); });
 
-async function studentSignIn(page){
+async function studentSignIn(page, ready = '#facSel'){
   await page.fill('#gateId', '202100123');
   if(await page.locator('#gateName').isVisible()) await page.fill('#gateName', 'Test Student');
   await page.click('#gateGo');
@@ -17,7 +17,7 @@ async function studentSignIn(page){
     await page.check('#gateTerms');
     await page.click('#gateGo');
   }
-  await page.waitForSelector('#facSel');
+  await page.waitForSelector(ready);
 }
 async function staffSignIn(page, email, tab='#tab-staff'){
   await page.click(tab); await page.fill('#adminEmail', email); await page.fill('#adminPass', 'secret');
@@ -51,9 +51,7 @@ test('student filters by level and sees only approved groups', async ()=>{
 test('study plan: add a block, see the clash with a class, remove it, and it is saved', async ()=>{
   const seed = v5Seed();
   const { page, errors } = await openApp(browser, server.url, seed);
-  await studentSignIn(page);
-  await page.selectOption('#facSel', 'fac-sci'); await page.selectOption('#progSel', 'prog-bsc-cs');
-  await page.locator('#modList .modrow', { hasText:'CSC111' }).locator('input').check();
+  await studentSignIn(page); await pickCsc111(page, 'tasks');
   await page.waitForSelector('#studyPlanCard');
   await page.click('#spAdd');
   assert.match(await page.textContent('#toast'), /title/i, 'a block needs a title');
@@ -73,6 +71,7 @@ test('study plan: add a block, see the clash with a class, remove it, and it is 
 test('student sees this campus\'s official PDFs only', async ()=>{
   const { page, errors } = await openApp(browser, server.url, v5Seed());
   await studentSignIn(page);
+  await page.click('[data-page=exams]');
   const card = await page.textContent('#officialDocs');
   assert.match(card, /Semester 1 composite/); assert.match(card, /2\.0 MB/);
   assert.doesNotMatch(card, /Luyengo exams/);
@@ -144,17 +143,17 @@ function examSeed(){
   seed.tables.exams.push({ id:'other', code:'CSC111', exam_date:EXAM_DAY, start_time:'09:00', end_time:'11:00', venue:'Other course', programme_id:'prog-bcom', campus_id:'kwaluseni' });
   return seed;
 }
-async function pickCsc111(page){
+// Picks CSC111 on the Modules page, then opens the page the test needs.
+async function pickCsc111(page, goto = 'home'){
   await page.selectOption('#facSel', 'fac-sci'); await page.selectOption('#progSel', 'prog-bsc-cs');
   await page.locator('#modList .modrow', { hasText:'CSC111' }).locator('input').check();
-  await page.waitForSelector('.weekgrid');
+  await page.click(`[data-page=${goto}]`);
+  await page.waitForSelector({ home:'.planner', tasks:'#tasksCard', exams:'#page-exams' }[goto]);
 }
 
 test('exams: repeated rows show once, only the student\'s own course, and the grid jumps to the exam week', async ()=>{
   const { page, errors } = await openApp(browser, server.url, examSeed());
   await studentSignIn(page); await pickCsc111(page);
-  const rows = await page.locator('.examrow').allTextContents();
-  assert.equal(rows.length, 2, `the 2026 exam and one 2099 exam: ${rows}`);
   assert.equal(await page.locator('.cell-exam').count(), 0, 'no exam in the current week');
   await page.click('[data-nextexam]');
   await page.waitForSelector('.cell-exam');
@@ -165,6 +164,12 @@ test('exams: repeated rows show once, only the student\'s own course, and the gr
   assert.ok(box.x >= col.x - 1 && box.x + box.width <= col.x + col.width + 1, 'in the Monday column');
   await page.uncheck('[data-layer=exams]');
   assert.equal(await page.locator('.cell-exam').count(), 0);
+  await page.click('[data-page=exams]');
+  const rows = await page.locator('.examrow').allTextContents();
+  assert.equal(rows.length, 2, `the 2026 exam and one 2099 exam: ${rows}`);
+  await page.click('#examsOnGrid'); // the exams page links back to the timetable, on the exam week
+  await page.waitForSelector('.cell-exam');
+  assert.match(await page.textContent('.weeklabel'), /5 Jan.*11 Jan 2099/);
   assert.deepEqual(errors, []);
 });
 
@@ -204,7 +209,9 @@ test('study plan: add by clicking the grid, drag to a new day and time, stretch,
   await page.fill('#edNote', 'Chapters 3 and 4'); await page.click('#edSave');
   await page.waitForSelector('.cell-study .note');
   assert.equal((await plan())[0].note, 'Chapters 3 and 4');
-  assert.match(await page.textContent('#spList'), /Past papers/, 'the list below agrees');
+  await page.click('[data-page=tasks]');
+  assert.match(await page.textContent('#spList'), /Past papers/, 'the study plan list agrees');
+  await page.click('[data-page=home]'); await page.waitForSelector('.cell-study');
 
   // Keyboard: arrow keys move it, Enter then Delete removes it.
   await page.locator('.cell-study').focus(); await page.keyboard.press('ArrowDown');
@@ -218,9 +225,11 @@ test('study plan: add by clicking the grid, drag to a new day and time, stretch,
 
 test('study plan: a block that overlaps a class is marked', async ()=>{
   const { page, errors } = await openApp(browser, server.url, v5Seed());
-  await studentSignIn(page); await pickCsc111(page);
+  await studentSignIn(page); await pickCsc111(page, 'tasks');
   await page.fill('#spTitle', 'Clash'); await page.selectOption('#spDay', 'Monday'); await page.fill('#spStart', '08:00'); await page.fill('#spEnd', '09:00');
   await page.click('#spAdd');
+  await page.waitForSelector('#spList [data-block]');
+  await page.click('[data-page=home]');
   await page.waitForSelector('.cell-study.clash');
   assert.equal(await page.locator('.cell-study .clashtag').count(), 1);
   assert.deepEqual(errors, []);
@@ -232,11 +241,13 @@ const inDays = n=>{ const d = new Date(); d.setDate(d.getDate() + n); return iso
 
 test('tasks: add, see it on Today and in the agenda, overdue grouping, tick it off', async ()=>{
   const { page, errors } = await openApp(browser, server.url, examSeed());
-  await studentSignIn(page); await pickCsc111(page);
+  await studentSignIn(page); await pickCsc111(page, 'tasks');
   await page.fill('#tkTitle', 'Lab report'); await page.selectOption('#tkCode', 'CSC111'); await page.fill('#tkDue', inDays(1));
   await page.click('#tkAdd');
   await page.waitForSelector('#tkList [data-task]');
   assert.match(await page.textContent('#tkList'), /Lab report.*CSC111.*Due tomorrow/s);
+  assert.equal(await page.textContent('.subbadge'), '1', 'the Tasks tab shows how many are open');
+  await page.click('[data-page=home]');
   assert.match(await page.textContent('.todaycard'), /Due soon[\s\S]*Lab report[\s\S]*Due tomorrow/);
   assert.match(await page.textContent('.todaycard'), /Next exam[\s\S]*In \d+ days[\s\S]*CSC111/);
   assert.equal((await tables(page)).students[0].tasks.length, 1);
@@ -245,6 +256,7 @@ test('tasks: add, see it on Today and in the agenda, overdue grouping, tick it o
   assert.match(await page.textContent('.agenda'), /Lab report/);
   await page.click('[data-mode=week]');
 
+  await page.click('[data-page=tasks]');
   await page.fill('#tkTitle', 'Read chapter 2'); await page.fill('#tkDue', inDays(-2)); await page.click('#tkAdd');
   await page.waitForSelector('.taskgroup.overdue');
   assert.match(await page.textContent('.taskgroup.overdue'), /Overdue by 2 days/);
@@ -252,6 +264,7 @@ test('tasks: add, see it on Today and in the agenda, overdue grouping, tick it o
   await page.locator('[data-task]', { hasText:'Lab report' }).locator('[data-done]').check();
   await page.waitForFunction(()=>window.__FAKE_TABLES__.students[0].tasks.find(t=>t.title === 'Lab report').done === true);
   assert.equal((await tables(page)).students[0].tasks.find(t=>t.title === 'Lab report').progress, 100);
+  await page.click('[data-page=home]');
   assert.doesNotMatch(await page.textContent('.todaycard'), /Lab report/, 'finished tasks leave Today');
   assert.deepEqual(errors, []);
 });
@@ -281,6 +294,7 @@ test('subjects get their own colour in the timetable', async ()=>{
   await studentSignIn(page);
   await page.selectOption('#facSel', 'fac-sci'); await page.selectOption('#progSel', 'prog-bsc-cs');
   for(const c of ['CSC111', 'CSC211']) await page.locator('#modList .modrow', { hasText:c }).locator('input').check();
+  await page.click('[data-page=home]');
   await page.waitForSelector('.cell-mod');
   const colours = await page.$$eval('.cell-mod', els=>Object.fromEntries(els.map(e=>[e.querySelector('b').textContent, e.style.background])));
   assert.notEqual(colours.CSC111, colours.CSC211);
@@ -353,7 +367,71 @@ test('an installed-app shortcut opens the agenda', async ()=>{
   await studentSignIn(page);
   await page.selectOption('#facSel', 'fac-sci'); await page.selectOption('#progSel', 'prog-bsc-cs');
   await page.locator('#modList .modrow', { hasText:'CSC111' }).locator('input').check();
+  await page.click('[data-page=home]');
   await page.waitForSelector('[data-mode=agenda]');
   assert.equal(await page.getAttribute('[data-mode=agenda]', 'aria-selected'), 'true');
   assert.deepEqual(errors, []);
+});
+
+// Pages and Settings.
+test('pages: a new student starts on Modules, each page holds its own cards, and the browser back button works', async ()=>{
+  const { page, errors } = await openApp(browser, server.url, examSeed());
+  await studentSignIn(page);
+  assert.equal(await page.getAttribute('[data-page=modules]', 'aria-current'), 'page', 'no modules yet, so start by picking them');
+  assert.deepEqual(await page.$$eval('.subnav button span', b=>b.map(x=>x.textContent)), ['Timetable', 'Modules', 'Tasks', 'Exams', 'Settings']);
+  assert.equal(await page.locator('#tasksCard, .planner, #officialDocs, #set-account').count(), 0, 'nothing from the other pages');
+  await pickCsc111(page, 'home');
+  assert.equal(new URL(page.url()).hash, '#/home');
+  assert.equal(await page.locator('#facSel, #tasksCard').count(), 0, 'the timetable page has no picker and no tasks');
+  await page.click('[data-page=tasks]');
+  await page.waitForSelector('#studyPlanCard');
+  assert.ok(await page.locator('#tasksCard').count());
+  assert.equal(await page.locator('.planner').count(), 0);
+  await page.click('[data-page=exams]');
+  await page.waitForSelector('#officialDocs');
+  await page.goBack(); // to Tasks
+  await page.waitForSelector('#tasksCard');
+  await page.goBack(); // to the timetable
+  await page.waitForSelector('.planner');
+  assert.deepEqual(errors, []);
+});
+
+test('settings: account, reminders, default view, install, help and legal links', async ()=>{
+  const { page, errors } = await openApp(browser, server.url, v5Seed());
+  await studentSignIn(page); await pickCsc111(page);
+  await page.click('[data-page=settings]');
+  await page.waitForSelector('#set-legal');
+  assert.deepEqual(await page.$$eval('.settings .card h2', h=>h.map(x=>x.textContent)), ['Account', 'Reminders', 'Timetable', 'This device', 'Help', 'About and privacy']);
+  assert.match(await page.textContent('#set-account'), /Test Student[\s\S]*202100123/);
+  assert.equal(await page.locator('#studentCampusSel option').count(), 3);
+  await page.fill('#notifMins', '25'); await page.press('#notifMins', 'Tab');
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('uneswa_notif') || '{}').minutesBefore === 25);
+  await page.selectOption('#defView', 'agenda');
+  await page.waitForFunction(()=>localStorage.getItem('uneswa_view') === 'agenda');
+  assert.deepEqual(await page.$$eval('#set-legal a[target=_blank]', a=>a.map(x=>x.getAttribute('href'))), ['terms.html', 'privacy.html']);
+  assert.match(await page.getAttribute('#setDelete', 'href'), /^mailto:.*202100123/);
+  assert.ok(await page.locator('#set-help .faq').count() >= 4);
+  await page.click('[data-page=home]'); await page.waitForSelector('.planner');
+  assert.equal(await page.getAttribute('[data-mode=agenda]', 'aria-selected'), 'true', 'the saved default view is used');
+  assert.deepEqual(errors, []);
+});
+
+test('settings: sign out returns to the welcome page', async ()=>{
+  const { page, errors } = await openApp(browser, server.url, v5Seed());
+  await studentSignIn(page);
+  await page.click('[data-page=settings]');
+  await page.click('#switchStudentBtn');
+  await page.waitForSelector('#herogate #gateForm');
+  assert.equal(await page.locator('.subnav').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('pages: a shortcut with ?page=tasks opens Tasks; before migration 005 there is no Tasks page', async ()=>{
+  const a = await openApp(browser, server.url + '?page=tasks&source=shortcut', v5Seed());
+  await studentSignIn(a.page, '.subnav');
+  assert.equal(await a.page.getAttribute('[data-page=tasks]', 'aria-current'), 'page');
+  assert.deepEqual(a.errors, []);
+  const b = await openApp(browser, server.url, campusSeed());
+  await studentSignIn(b.page);
+  assert.deepEqual(await b.page.$$eval('.subnav button span', x=>x.map(y=>y.textContent)), ['Timetable', 'Modules', 'Exams', 'Settings']);
 });

@@ -7,13 +7,14 @@ import { dateOf, fmt, isoOf, mondayOf } from '../lib/weekview.js';
 import { dueLabel } from '../lib/tasks.js';
 import { formatDay } from '../lib/notices.js';
 import { toggleTask, todayIso } from './tasks.js';
+import { savedView } from './settings.js';
 
 /* The timetable in four views, like a diary: Day, Week, Month and Agenda. */
 const MODES = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['agenda', 'Agenda']];
 
 export function renderPlanner({ student, classes, exams, tasks, studyEnabled, colors }){
   const wrap = document.createElement('div'); wrap.className = 'planner';
-  if(!state.viewMode) state.viewMode = window.matchMedia?.('(max-width:700px)').matches ? 'day' : 'week';
+  if(!state.viewMode) state.viewMode = savedView() || (window.matchMedia?.('(max-width:700px)').matches ? 'day' : 'week');
   const data = ()=>({ classes, plan:student.study_plan || [], exams, tasks });
 
   function draw(){

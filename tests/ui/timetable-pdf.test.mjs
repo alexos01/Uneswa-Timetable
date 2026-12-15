@@ -82,6 +82,7 @@ test('students find the PDF at the bottom of My Timetable, and it opens offline'
 
 test('before migration 004 there is no PDF card or upload', async ()=>{
   const { page, errors } = await openApp(browser, server.url, studentSeed(v3Seed), { localStorage:{ uneswa_last_student:'202100500' } });
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid');
   assert.equal(await page.locator('.pdfcard').count(), 0);
   await staffSignIn(page, 'kadmin@test.local');

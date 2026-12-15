@@ -7,7 +7,7 @@ export const state = {
   caps:{ campuses:false, notices:false, v3:false, v4:false, v5:false }, campuses:[], campusId:'',
   session:null, staff:null, announcements:[], notices:[], documents:[], loadedAt:null, offline:false, syncing:false, pendingSync:0, gateNotice:null,
   currentStudentId:null, currentStudent:null, resetNotice:false,
-  weekMonday:'', weekLayers:{}, focusBlock:null, viewMode:'', dayIso:'', monthIso:'', agendaDays:14,
+  page:'', weekMonday:'', weekLayers:{}, focusBlock:null, viewMode:'', dayIso:'', monthIso:'', agendaDays:14,
   pickLevel:'', pickFaculty:'', pickProgramme:'', pickYear:'', pickSubject:'', searchQuery:'', searchAllCourses:false,
   notif:{enabled:false, minutesBefore:10},
   tab:'student', adminTab:'faculties',

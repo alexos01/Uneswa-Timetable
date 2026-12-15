@@ -10,6 +10,7 @@ import { hideSplash, initShell, initWebApp } from './platform.js';
 import { toast } from './util.js';
 import { keepPdfOnDevice } from './timetable-pdf.js';
 import { parseLaunch } from './lib/launch.js';
+import { goToPage, initPageRouting } from './views/subnav.js';
 
 function readLocal(key){ try{ return localStorage.getItem(key); }catch{ return null; } }
 
@@ -85,17 +86,23 @@ const savedOn = at=>new Date(at).toLocaleString('en-GB', { day:'numeric', month:
 (async function init(){
   await initShell({
     // Android back button: return to My Timetable before leaving the app.
-    onBack: ()=>{ if(state.tab !== 'student'){ setTab('student'); return true; } return false; },
+    onBack: ()=>{
+      if(state.tab !== 'student'){ setTab('student'); return true; }
+      if(state.currentStudent && state.page && state.page !== 'home'){ goToPage('home'); return true; }
+      return false;
+    },
     onResume: ()=>state.offline ? reconnect() : scheduleRefresh(0),
   });
   initWebApp();
+  initPageRouting();
   if(!sb){ render(); hideSplash(); return; }
   const savedNotif = readLocal('uneswa_notif');
   if(savedNotif){ try{ state.notif = JSON.parse(savedNotif); }catch{} }
   state.campusId = readLocal('uneswa_campus') || DEFAULT_CAMPUS;
   { const launch = parseLaunch(location.search); // an installed app's shortcuts open a given tab or view
     if(launch.view) state.viewMode = launch.view;
-    if(launch.tab) state.tab = launch.tab; }
+    if(launch.tab) state.tab = launch.tab;
+    if(launch.page) state.page = launch.page; }
   const lastId = readLocal('uneswa_last_student');
   const show = ()=>{
     render();

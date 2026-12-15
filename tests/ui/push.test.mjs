@@ -50,6 +50,7 @@ test('turning reminders on subscribes this browser with the student\'s sessions;
     initScript: fakePushService, beforeLoad: withPushKey,
     localStorage:{ uneswa_last_student:'202100200' },
   });
+  await page.click('[data-page=settings]');
   await page.waitForSelector('#notifToggle');
   assert.match(await page.textContent('#main'), /arrive even when this page is closed/);
   await page.check('#notifToggle');
@@ -84,6 +85,7 @@ test('without a push key the browser is not subscribed', async ()=>{
     initScript: fakePushService, beforeLoad: pushKey(''),
     localStorage:{ uneswa_last_student:'202100200', uneswa_notif: JSON.stringify({ enabled:true, minutesBefore:10 }) },
   });
+  await page.click('[data-page=settings]');
   await page.waitForSelector('#notifToggle');
   await page.waitForTimeout(800);
   assert.equal(await page.evaluate(()=>window.__push.subscribed), false);

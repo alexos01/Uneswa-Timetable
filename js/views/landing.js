@@ -36,7 +36,7 @@ const AUDIENCE = [
   ['distance', 'Distance education (IDE)', 'A timetable that follows you wherever you study from.'],
   ['research', 'Groups and staff', 'Repeat groups, societies and lecturers\' own weeks, added by staff and approved by an admin.'],
 ];
-const FAQ = [
+export const FAQ = [
   ['Is this the university\'s official timetable?', 'No. It is a student-built tool. Always check official notices from your department for changes.'],
   ['Does it cost anything?', 'No. It is free to use.'],
   ['Do I need data to use it?', 'You need a connection to sign in and to get updates. After that your timetable is saved on your phone and opens offline.'],

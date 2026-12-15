@@ -18,12 +18,14 @@ async function signIn(page, id='202100123', name='Test Student'){
 test('student registers, picks a course and sees the module in the weekly grid', async ()=>{
   const { page, errors } = await openApp(browser, server.url, legacySeed());
   await signIn(page);
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   const rows = await page.locator('#modList .modrow').allTextContents();
   assert.equal(rows.length, 3, 'one row per module code, not per session');
   assert.match(rows[0], /CSC111.*2 sessions/);
   await page.locator('#modList .modrow', { hasText:'CSC111' }).locator('input').check();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
   const cells = await page.locator('table.grid .cell-mod').allTextContents();
   assert.equal(cells.length, 2);
@@ -47,6 +49,7 @@ function umbrellaSeed(){
 test('a class stored as hour slots shows once, and a subject filter hides other subjects', async ()=>{
   const { page, errors } = await openApp(browser, server.url, umbrellaSeed());
   await signIn(page);
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
 
@@ -62,10 +65,12 @@ test('a class stored as hour slots shows once, and a subject filter hides other 
   assert.match(rows[0], /Tue 12:00–14:50/);
 
   await page.locator('#modList .modrow', { hasText:'CHE301' }).locator('input').check();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
   const cells = await page.locator('table.grid .cell-mod').allTextContents();
   assert.equal(cells.length, 2, 'the grid shows each class once, not once per hour');
   assert.ok(cells.some(c=>/CHE30112:00–14:50/.test(c.replace(/\s+/g,''))));
+  await page.click('[data-page=modules]');
   assert.match(await page.textContent('.modchip'), /^CHE301 ×2$/, 'chips count classes, not hour slots');
   const db = await tables(page);
   assert.deepEqual(db.students[0].module_ids.sort(), ['h1','h2','h3','h4'], 'every stored row is still saved');
@@ -78,9 +83,11 @@ test('a class stored as hour slots shows once, and a subject filter hides other 
 test('timetable exports as a PDF', async ()=>{
   const { page, errors } = await openApp(browser, server.url, legacySeed());
   await signIn(page);
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.locator('#modList .modrow', { hasText:'CSC211' }).locator('input').check();
+  await page.click('[data-page=home]');
   await page.waitForSelector('#exportPdfBtn');
   const [download] = await Promise.all([ page.waitForEvent('download'), page.click('#exportPdfBtn') ]);
   assert.match(download.suggestedFilename(), /Test-Student-timetable\.pdf/);
@@ -90,9 +97,11 @@ test('timetable exports as a PDF', async ()=>{
 test('timetable downloads as a calendar file with the ticked classes and their exam', async ()=>{
   const { page, errors } = await openApp(browser, server.url, legacySeed(), { fixedTime:'2026-10-21T09:00:00' });
   await signIn(page);
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.locator('#modList .modrow', { hasText:'CSC111' }).locator('input').check();
+  await page.click('[data-page=home]');
   await page.waitForSelector('#exportIcsBtn');
   const [download] = await Promise.all([ page.waitForEvent('download'), page.click('#exportIcsBtn') ]);
   assert.match(download.suggestedFilename(), /Test-Student-timetable\.ics/);
@@ -107,6 +116,7 @@ test('timetable downloads as a calendar file with the ticked classes and their e
 test('search is scoped to the chosen course, electives only when asked', async ()=>{
   const { page, errors } = await openApp(browser, server.url, legacySeed());
   await signIn(page);
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.fill('#modSearch', 'CSC111');
@@ -124,12 +134,15 @@ test('search is scoped to the chosen course, electives only when asked', async (
 test('opens offline with the last saved timetable', async ()=>{
   const { page, context, errors } = await openApp(browser, server.url, legacySeed());
   await signIn(page, '202100999', 'Offline Student');
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.locator('#modList .modrow', { hasText:'CSC211' }).locator('input').check();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
   await context.addInitScript(()=>{ window.__FAKE_DB__.failNetwork = true; });
   await page.reload();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
   assert.match(await page.textContent('#semesterLabel'), /offline/);
   assert.match(await page.textContent('table.grid'), /CSC211/);
@@ -142,6 +155,7 @@ test('the official timetable for a course and year downloads as PDF and CSV', as
   const { page, errors } = await openApp(browser, server.url, legacySeed());
   await signIn(page);
   assert.equal(await page.isVisible('#courseDownloads'), false, 'hidden until a course is picked');
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.selectOption('#yearSel', '1');

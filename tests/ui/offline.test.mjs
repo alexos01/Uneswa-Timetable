@@ -20,14 +20,17 @@ test('installed web app opens with no connection at all', async ()=>{
   await page.reload(); // the page is now controlled by the service worker
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   await signIn(page);
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.locator('#modList .modrow', { hasText:'CSC211' }).locator('input').check();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
 
   await context.setOffline(true);
   await context.addInitScript(()=>{ window.__FAKE_DB__.failNetwork = true; });
   await page.reload();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
   assert.match(await page.textContent('table.grid'), /CSC211/);
   assert.match(await page.textContent('#semesterLabel'), /offline/);
@@ -37,16 +40,20 @@ test('installed web app opens with no connection at all', async ()=>{
 test('offline, the whole campus timetable is still there to browse', async ()=>{
   const { page, context, errors } = await openApp(browser, server.url, legacySeed());
   await signIn(page, '202100778', 'Browsing Student');
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.locator('#modList .modrow', { hasText:'CSC211' }).locator('input').check();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
   await page.waitForFunction(()=>new Promise(r=>{ const q = indexedDB.open('uneswa-timetable'); q.onsuccess = ()=>{
     const g = q.result.transaction('kv').objectStore('kv').get('student:202100778'); g.onsuccess = ()=>r(!!g.result?.module_ids?.length); }; }));
 
   await context.addInitScript(()=>{ window.__FAKE_DB__.failNetwork = true; });
   await page.reload();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_COM);
   await page.selectOption('#progSel', ids.BCOM);
   assert.match(await page.textContent('#modList'), /ACF111/, 'another course is browsable offline');
@@ -56,18 +63,23 @@ test('offline, the whole campus timetable is still there to browse', async ()=>{
 test('modules ticked offline are saved on the device and sync when back online', async ()=>{
   const { page, context, errors } = await openApp(browser, server.url, legacySeed());
   await signIn(page, '202100779', 'Syncing Student');
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.locator('#modList .modrow', { hasText:'CSC211' }).locator('input').check();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
 
   await context.addInitScript(()=>{ window.__FAKE_DB__.failNetwork = true; });
   await page.reload();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.locator('#modList .modrow', { hasText:'MAT111' }).locator('input').check();
   await page.waitForFunction(()=>document.querySelector('#semesterLabel').textContent.includes('1 change waiting to sync'));
+  await page.click('[data-page=home]');
   assert.match(await page.textContent('table.grid'), /MAT111/, 'the change shows straight away');
 
   await page.evaluate(()=>{ window.__FAKE_DB__.failNetwork = false; window.dispatchEvent(new Event('online')); });
@@ -81,13 +93,16 @@ test('modules ticked offline are saved on the device and sync when back online',
 test('a student can sign in for the first time with no connection', async ()=>{
   const { page, context, errors } = await openApp(browser, server.url, legacySeed());
   await signIn(page, '202100780', 'First Visit'); // loads the campus copy
+  await page.click('[data-page=settings]');
   await page.click('#switchStudentBtn');
   await context.addInitScript(()=>{ window.__FAKE_DB__.failNetwork = true; });
   await page.reload();
   await signIn(page, '202100781', 'Offline Newcomer');
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.locator('#modList .modrow', { hasText:'CSC111' }).locator('input').check();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
   assert.match(await page.textContent('#semesterLabel'), /waiting to sync/);
   assert.deepEqual(errors.filter(e=>!/Failed to fetch|fetchAllRows/.test(e)), []);
@@ -96,9 +111,11 @@ test('a student can sign in for the first time with no connection', async ()=>{
 test('on a slow connection the app opens on the saved copy at once and syncs behind it', async ()=>{
   const { page, context, errors } = await openApp(browser, server.url, legacySeed());
   await signIn(page, '202100780', 'Slow Student');
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.locator('#modList .modrow', { hasText:'CSC211' }).locator('input').check();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
   await page.waitForFunction(()=>new Promise(r=>{ const q = indexedDB.open('uneswa-timetable'); q.onsuccess = ()=>{
     const g = q.result.transaction('kv').objectStore('kv').get('student:202100780'); g.onsuccess = ()=>r(!!g.result?.module_ids?.length); }; }));
@@ -110,6 +127,7 @@ test('on a slow connection the app opens on the saved copy at once and syncs beh
   });
   const started = Date.now();
   await page.reload();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
   assert.ok(Date.now() - started < 2500, `timetable shown before the server answered (${Date.now() - started} ms)`);
   assert.match(await page.textContent('#semesterLabel'), /syncing/);
@@ -124,9 +142,11 @@ test('on a slow connection the app opens on the saved copy at once and syncs beh
 test('a sync that finishes while the student is typing waits until they stop', async ()=>{
   const { page, context, errors } = await openApp(browser, server.url, legacySeed());
   await signIn(page, '202100781', 'Typing Student');
+  await page.click('[data-page=modules]');
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.locator('#modList .modrow', { hasText:'CSC211' }).locator('input').check();
+  await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
   await page.waitForFunction(()=>new Promise(r=>{ const q = indexedDB.open('uneswa-timetable'); q.onsuccess = ()=>{
     const g = q.result.transaction('kv').objectStore('kv').get('student:202100781'); g.onsuccess = ()=>r(!!g.result?.module_ids?.length); }; }));
@@ -136,6 +156,7 @@ test('a sync that finishes while the student is typing waits until they stop', a
     window.__FAKE_DB__.tables.modules.find(m=>m.code==='CSC211').venue = 'NEW.ROOM';
   });
   await page.reload();
+  await page.click('[data-page=modules]');
   await page.waitForSelector('#modSearch');
   await page.click('#modSearch');
   await page.keyboard.type('MAT', { delay:50 });
@@ -143,9 +164,9 @@ test('a sync that finishes while the student is typing waits until they stop', a
   await page.waitForTimeout(800);
   assert.equal(await page.inputValue('#modSearch'), 'MAT', 'what they typed is still there');
   assert.equal(await page.evaluate(()=>document.activeElement.id), 'modSearch', 'still in the field');
-  assert.match(await page.textContent('table.grid'), /G\.005/, 'not redrawn yet');
 
   await page.click('h1');
-  await page.waitForFunction(()=>document.querySelector('table.grid').textContent.includes('NEW.ROOM'), null, { timeout:10000 });
+  await page.click('[data-page=home]');
+  await page.waitForFunction(()=>document.querySelector('table.grid')?.textContent.includes('NEW.ROOM'), null, { timeout:10000 });
   assert.deepEqual(errors, []);
 });
