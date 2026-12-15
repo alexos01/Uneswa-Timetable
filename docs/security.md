@@ -1,0 +1,31 @@
+# Security checklist
+
+What was checked, what was changed, and what is still yours to do. Last reviewed with the Moodle and theme work.
+
+| Item | Result |
+| --- | --- |
+| Remove unused packages | Every dependency is used (Capacitor plugins in `js/platform.js`, jsPDF and its table plugin vendored, Supabase client). `npm audit` reports 0 vulnerabilities after updating `dompurify`. |
+| Check Git for secrets | Nothing found in tracked files. The only key in the repo is Supabase's **anon** key in `js/config.js`, which is meant to be public (row-level security protects the data); a test (`tests/unit/secrets.test.mjs`) fails if a service key or webhook secret is added. |
+| Add rate limiting | Student passwords: 5 wrong tries lock the student number for 15 minutes (migration 004). New: the Moodle sign-in function allows 5 tries per person and 20 per address every 10 minutes, so it cannot be used to guess Moodle passwords. The limit is in memory, so it slows guessing but a restarted function forgets it. |
+| Check user access / protect admin routes | Every table has row-level security; staff roles, campuses and approvals are enforced in the database, not only in the screens. All 24 `security definer` functions pin their `search_path`. The SQL tests in `tests/db` need Docker (`npm run test:db`) and could not be run in the last review. |
+| Hash passwords properly | Student passwords are stored with bcrypt (`crypt` / `gen_salt`). Staff passwords are handled by Supabase Auth. Moodle passwords are never stored or logged; only the Moodle access key is kept, on the student's device. |
+| Hide my API keys | Admin AI keys live in that admin's browser only. No private keys in the repo or in the Edge Functions (secrets come from the Supabase dashboard). |
+| Add proper authentication | Supabase Auth for staff, token sessions for students. |
+| Update dependencies | Done with `npm audit fix`; rerun `npm audit` before each release. |
+| Sanitize my forms / protect against XSS | Everything people type is escaped before it is shown. New test `tests/ui/security.test.mjs` plants script payloads in names, notices, venues, tasks, grades and Moodle text and opens every student, lecturer and admin screen. It found one unescaped line (group session lines in `js/views/groups.js`), now fixed. |
+| Turn off debug mode | There are no `console.log`, `debugger` or debug flags in the app code. |
+| Check environment variables | No `.env` files in the repo. The Edge Functions read secrets from Supabase's environment. |
+| Check for exposed files | See "Still yours to do" below. |
+| Secure API endpoints | The Edge Functions only talk to fixed hosts (`learn.uneswa.ac.sz`), do not follow redirects, cap the size of answers and never log addresses, tokens or passwords. |
+| Check CORS settings | The two Moodle functions answer any origin, but still need Supabase's API key header; they hold nothing a stranger could use without a student's own Moodle details. |
+| Add security headers | Every page now has a Content Security Policy (scripts only from the app itself and one pinned PDF library, no inline scripts, no plugins, forms only to itself) and a strict referrer policy. The PDF library loaded from a CDN now has a subresource integrity hash. |
+| Secure database access | Row-level security on all tables; the browser only holds the public anon key. |
+| Run a full security audit | This page is the audit. It is not a substitute for a penetration test before a wide launch. |
+
+## Still yours to do
+
+* **Exposed files.** GitHub Pages serves the whole repository, so `tests/`, `supabase/`, `docs/` and the native projects are public. None contains secrets, but there is no reason to publish them. Serve only what `npm run build` puts in `www/` (for example with a small GitHub Actions workflow that deploys `www/`), and do the same on `uneswa.ac.sz`.
+* **Real HTTP headers.** GitHub Pages cannot set headers. On the university's server add `Strict-Transport-Security`, `X-Content-Type-Options: nosniff` and `frame-ancestors 'none'` (the last one cannot be set from a page tag).
+* **Custom Ollama address.** The AI import's Content Security Policy allows the standard AI hosts and `localhost`. If an admin uses their own Ollama server, add its address to `connect-src` in the page tags.
+* **Supabase settings.** Turn on email confirmation, set a strong minimum password length and enable CAPTCHA or Supabase's built-in rate limits for sign-ups in the dashboard.
+* **Penetration test and legal review** before many students use it.

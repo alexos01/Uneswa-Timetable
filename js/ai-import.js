@@ -200,6 +200,8 @@ export function loadPdfJs(){
   return new Promise((resolve,reject)=>{
     const s=document.createElement('script');
     s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    // Subresource integrity: if the CDN file ever changes, the browser refuses to run it.
+    s.integrity='sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e'; s.crossOrigin='anonymous';
     s.onload=resolve; s.onerror=reject; document.head.appendChild(s);
   });
 }

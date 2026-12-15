@@ -80,7 +80,7 @@ export function renderAdminStudents(){
           const ids = sessions.map(x=>x.id);
           const checked = ids.some(id=>(s.module_ids||[]).includes(id));
           const summary = sessions.map(x=>`${x.day.slice(0,3)} ${x.start_time}–${x.end_time||''} · ${x.venue||'TBC'}`).join(' · ');
-          html += `<label class="modrow"><input type="checkbox" data-ids="${ids.join(',')}" ${checked?'checked':''}>
+          html += `<label class="modrow"><input type="checkbox" data-ids="${esc(ids.join(','))}" ${checked?'checked':''}>
             <div><div class="code">${esc(code)}</div><div class="meta">${esc(summary)}</div></div></label>`;
         });
       });

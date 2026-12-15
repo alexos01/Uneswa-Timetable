@@ -39,4 +39,17 @@ function shapeSync({ site = {}, courses = [], assignments = {}, quizzes = {}, gr
   }
   return out;
 }
+
+/** A brake on guessing: at most `max` tries per `windowMs` for each key, remembered in memory.
+    A restarted function forgets, so this slows guessing down rather than guaranteeing a stop. */
+function makeLimiter(max, windowMs, now = ()=>Date.now()){
+  const hits = new Map();
+  return key=>{
+    const t = now(), list = (hits.get(key) || []).filter(x=>t - x < windowMs);
+    if(list.length >= max){ hits.set(key, list); return false; }
+    list.push(t); hits.set(key, list);
+    if(hits.size > 5000) hits.clear();
+    return true;
+  };
+}
 // --- shared end

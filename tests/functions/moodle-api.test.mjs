@@ -48,3 +48,14 @@ test('with consent only marked activities come back, not the course total', ()=>
   const out = shapeSync(raw, true);
   assert.deepEqual(out.grades, [{ id:30, code:'CSC111', title:'Lab 1', score:42, outOf:50, at:1800200000 }]);
 });
+
+test('guessing is slowed: only a few tries per key in the window, then allowed again', async ()=>{
+  writeFileSync(join(dir, 'l.mjs'), block(shared) + '\nexport { makeLimiter };');
+  const { makeLimiter } = await import(pathToFileURL(join(dir, 'l.mjs')).href + '?l');
+  let t = 0; const ok = makeLimiter(3, 1000, ()=>t);
+  assert.deepEqual([ok('a'), ok('a'), ok('a'), ok('a')], [true, true, true, false]);
+  assert.equal(ok('b'), true, 'another key is not affected');
+  t = 1001; assert.equal(ok('a'), true, 'allowed again after the window');
+  const fn = readFileSync('supabase/functions/moodle-sync/index.ts', 'utf8');
+  assert.ok(/perPerson\(ip/.test(fn) && /429/.test(fn), 'the login path is rate limited');
+});

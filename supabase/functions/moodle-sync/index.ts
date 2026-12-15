@@ -48,6 +48,19 @@ function shapeSync({ site = {}, courses = [], assignments = {}, quizzes = {}, gr
   }
   return out;
 }
+
+/** A brake on guessing: at most `max` tries per `windowMs` for each key, remembered in memory.
+    A restarted function forgets, so this slows guessing down rather than guaranteeing a stop. */
+function makeLimiter(max, windowMs, now = ()=>Date.now()){
+  const hits = new Map();
+  return key=>{
+    const t = now(), list = (hits.get(key) || []).filter(x=>t - x < windowMs);
+    if(list.length >= max){ hits.set(key, list); return false; }
+    list.push(t); hits.set(key, list);
+    if(hits.size > 5000) hits.clear();
+    return true;
+  };
+}
 // --- shared end
 
 const CORS = {
@@ -67,6 +80,7 @@ async function moodle(path, form){
   if(text.length > 3_000_000) throw new Error('Moodle sent too much data');
   return JSON.parse(text);
 }
+const perPerson = makeLimiter(5, 10 * 60000), perAddress = makeLimiter(20, 10 * 60000);
 class Expired extends Error {}
 async function ws(token, fn, params = {}){
   const data = await moodle('/webservice/rest/server.php', { wstoken:token, wsfunction:fn, moodlewsrestformat:'json', ...params });
@@ -87,6 +101,9 @@ Deno.serve(async req=>{
     if(body?.action === 'login'){
       const username = String(body.username || '').trim(), password = String(body.password || '');
       if(!username || !password || username.length > 100 || password.length > 200) return reply({ error:'Enter your Moodle username and password' }, 400);
+      // Our function must not become a way to guess Moodle passwords: a few tries per person and per address.
+      const ip = (req.headers.get('x-forwarded-for') || req.headers.get('cf-connecting-ip') || 'unknown').split(',')[0].trim();
+      if(!perPerson(ip + '|' + username.toLowerCase()) || !perAddress(ip)) return reply({ error:'Too many tries. Wait 10 minutes and try again.' }, 429);
       const data = await moodle('/login/token.php', { username, password, service:'moodle_mobile_app' });
       if(typeof data?.token === 'string' && /^[a-f0-9]{32}$/i.test(data.token)) return reply({ token:data.token });
       return reply({ error: data?.errorcode === 'invalidlogin' ? 'Moodle did not accept that username and password' : 'Moodle would not connect this account. Try again later.' }, 401);

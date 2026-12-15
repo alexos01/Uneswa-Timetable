@@ -12,7 +12,7 @@ import { pendingProposals, proposalRow, validateGroupSession, validateProposal }
    approves it. */
 
 const sessionsOf = id=>sortSessions(state.modules.filter(m=>m.programme_id === id));
-const sessionLine = s=>`${s.code} · ${s.day.slice(0,3)} ${s.start_time}${s.end_time ? '–' + s.end_time : ''} · ${s.venue || 'TBC'} · ${esc(s.lecturer || '')}`;
+const sessionLine = s=>`${esc(s.code)} · ${esc(String(s.day || '').slice(0,3))} ${esc(s.start_time)}${s.end_time ? '–' + esc(s.end_time) : ''} · ${esc(s.venue || 'TBC')} · ${esc(s.lecturer || '')}`;
 
 /** Staff: propose a group or staff timetable, and manage the ones you proposed. */
 export function renderMyGroups(){
