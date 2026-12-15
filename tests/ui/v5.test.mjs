@@ -129,6 +129,98 @@ test('campus admin uploads and deletes an official PDF', async ()=>{
   assert.match(doc.file_path, /^kwaluseni\/\d+-rooms\.pdf$/);
   page.once('dialog', d=>d.accept());
   await page.click(`[data-deldoc="${doc.id}"]`);
-  await page.waitForFunction(()=>!document.body.textContent.includes('Room timetable'));
+  await page.waitForFunction(()=>window.__FAKE_TABLES__.official_documents.every(d=>d.title !== 'Room timetable'));
+  await page.waitForSelector('.admintbl a', { hasText:'Semester 1 composite' });
+  assert.equal(await page.locator('.admintbl a', { hasText:'Room timetable' }).count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+// Exams in the weekly timetable and the draggable study plan.
+const EXAM_DAY = '2099-01-05'; // a Monday, so it is always in the future
+function examSeed(){
+  const seed = v5Seed();
+  for(const n of [1, 2, 3]) seed.tables.exams.push({ id:'dup'+n, code:'CSC111', exam_date:EXAM_DAY, start_time:'14:00', end_time:'16:00', venue:'Tent 2', programme_id:'prog-bsc-cs', campus_id:'kwaluseni' });
+  seed.tables.exams.push({ id:'other', code:'CSC111', exam_date:EXAM_DAY, start_time:'09:00', end_time:'11:00', venue:'Other course', programme_id:'prog-bcom', campus_id:'kwaluseni' });
+  return seed;
+}
+async function pickCsc111(page){
+  await page.selectOption('#facSel', 'fac-sci'); await page.selectOption('#progSel', 'prog-bsc-cs');
+  await page.locator('#modList .modrow', { hasText:'CSC111' }).locator('input').check();
+  await page.waitForSelector('.weekgrid');
+}
+
+test('exams: repeated rows show once, only the student\'s own course, and the grid jumps to the exam week', async ()=>{
+  const { page, errors } = await openApp(browser, server.url, examSeed());
+  await studentSignIn(page); await pickCsc111(page);
+  const rows = await page.locator('.examrow').allTextContents();
+  assert.equal(rows.length, 2, `the 2026 exam and one 2099 exam: ${rows}`);
+  assert.equal(await page.locator('.cell-exam').count(), 0, 'no exam in the current week');
+  await page.click('[data-nextexam]');
+  await page.waitForSelector('.cell-exam');
+  assert.match(await page.textContent('.weeklabel'), /5 Jan.*11 Jan 2099/);
+  assert.equal(await page.locator('.cell-exam').count(), 1, 'one exam, not three, and not the other course\'s');
+  const box = await page.locator('.cell-exam').boundingBox(), col = await page.locator('td.daycol[data-day="Monday"]').boundingBox();
+  assert.ok(Math.abs(box.height - 120 * 1) < 4, `a 2 hour exam is drawn 2 hours tall (${box.height})`);
+  assert.ok(box.x >= col.x - 1 && box.x + box.width <= col.x + col.width + 1, 'in the Monday column');
+  await page.uncheck('[data-layer=exams]');
+  assert.equal(await page.locator('.cell-exam').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('study plan: add by clicking the grid, drag to a new day and time, stretch, and edit the note', async ()=>{
+  const { page, errors } = await openApp(browser, server.url, v5Seed());
+  await studentSignIn(page); await pickCsc111(page);
+  const toGrid = ()=>page.evaluate(()=>document.querySelector('.weekgrid').scrollIntoView({ block:'start' }));
+  const colBox = async day=>{ await toGrid(); return page.locator(`td.daycol[data-day="${day}"]`).boundingBox(); };
+  const plan = async ()=>(await tables(page)).students[0].study_plan;
+
+  // Click an empty spot on Friday at about 10:00 (7:00 is the top of the grid, 60 px an hour).
+  const fri = await colBox('Friday');
+  await page.mouse.click(fri.x + 20, fri.y + 3 * 60 + 5);
+  await page.fill('#edTitle', 'Past papers'); await page.click('#edSave');
+  await page.waitForSelector('.cell-study');
+  let [b] = await plan();
+  assert.deepEqual([b.title, b.day, b.start, b.end], ['Past papers', 'Friday', '10:00', '11:00']);
+
+  // Drag it to Wednesday at 14:00 (grabbing 10 px below its top edge).
+  const wed = await colBox('Wednesday'), blk = await page.locator('.cell-study').boundingBox();
+  await page.mouse.move(blk.x + 15, blk.y + 10); await page.mouse.down();
+  await page.mouse.move(wed.x + 40, wed.y + 7 * 60 + 10, { steps:8 }); await page.mouse.up();
+  await page.waitForFunction(()=>window.__FAKE_TABLES__.students[0].study_plan[0].day === 'Wednesday');
+  [b] = await plan();
+  assert.deepEqual([b.day, b.start, b.end], ['Wednesday', '14:00', '15:00'], 'moved, same length');
+
+  // Stretch by the bottom edge to 16:30.
+  await toGrid();
+  const moved = await page.locator('.cell-study').boundingBox();
+  await page.mouse.move(moved.x + moved.width / 2, moved.y + moved.height - 3); await page.mouse.down();
+  await page.mouse.move(moved.x + moved.width / 2, moved.y + moved.height - 3 + 90 * 1, { steps:6 }); await page.mouse.up();
+  await page.waitForFunction(()=>window.__FAKE_TABLES__.students[0].study_plan[0].end !== '15:00');
+  assert.equal((await plan())[0].end, '16:30');
+
+  // A click without dragging opens the editor; add a note.
+  await page.locator('.cell-study').click({ position:{ x:20, y:10 } });
+  await page.fill('#edNote', 'Chapters 3 and 4'); await page.click('#edSave');
+  await page.waitForSelector('.cell-study .note');
+  assert.equal((await plan())[0].note, 'Chapters 3 and 4');
+  assert.match(await page.textContent('#spList'), /Past papers/, 'the list below agrees');
+
+  // Keyboard: arrow keys move it, Enter then Delete removes it.
+  await page.locator('.cell-study').focus(); await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(()=>window.__FAKE_TABLES__.students[0].study_plan[0].start === '14:15');
+  await page.locator('.cell-study').focus(); await page.keyboard.press('Enter');
+  await page.click('#edDelete');
+  await page.waitForFunction(()=>window.__FAKE_TABLES__.students[0].study_plan.length === 0);
+  assert.equal(await page.locator('.cell-study').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('study plan: a block that overlaps a class is marked', async ()=>{
+  const { page, errors } = await openApp(browser, server.url, v5Seed());
+  await studentSignIn(page); await pickCsc111(page);
+  await page.fill('#spTitle', 'Clash'); await page.selectOption('#spDay', 'Monday'); await page.fill('#spStart', '08:00'); await page.fill('#spEnd', '09:00');
+  await page.click('#spAdd');
+  await page.waitForSelector('.cell-study.clash');
+  assert.equal(await page.locator('.cell-study .clashtag').count(), 1);
   assert.deepEqual(errors, []);
 });

@@ -46,3 +46,13 @@ export const removeBlock = (plan, id)=>(plan || []).filter(b=>b.id !== id);
 export function plannedMinutes(plan){
   return (plan || []).reduce((n, b)=>n + Math.max(0, (toMin(b.end) ?? 0) - (toMin(b.start) ?? 0)), 0);
 }
+
+/** Replaces the fields of one block (validated) and returns the plan in order. Throws a message string on bad input. */
+export function updateBlock(plan, id, patch){
+  const old = (plan || []).find(b=>b.id === id);
+  if(!old) throw new Error('That study block no longer exists');
+  const next = { ...old, ...patch };
+  const err = validateBlock(next);
+  if(err) throw new Error(err);
+  return sortPlan((plan || []).map(b=>b.id === id ? { id, title: next.title.trim(), day: next.day, start: next.start, end: next.end, note: (next.note || '').trim() } : b));
+}

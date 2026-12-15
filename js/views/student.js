@@ -1,4 +1,3 @@
-import { DAYS, HOURS } from '../config.js';
 import { checkSemesterReset, fetchStudent, saveStudent, ensureCampus, goneOffline, studentAccountStatus, studentSignIn, studentSignOut } from '../db.js';
 import { getToken } from '../student-token.js';
 import { cachedStudent } from '../cache.js';
@@ -15,6 +14,8 @@ import { browsableModules, facName, moduleYear, progName, state, yearLabel } fro
 import { KIND_LABEL, LEVELS, OTHER_GROUPS, facultyChoices, isGroup, kindOf, levelCounts, programmesFor } from '../lib/levels.js';
 import { esc, toast } from '../util.js';
 import { renderStudyPlan } from './study-plan.js';
+import { renderWeekView } from './week-view.js';
+import { examsFor } from '../lib/weekview.js';
 import { renderOfficialDocuments } from './documents.js';
 import { mergeSessions, searchModules, sortSessions, subjectOf } from '../lib/modules.js';
 import { buildCalendar } from '../lib/calendar.js';
@@ -43,8 +44,7 @@ function levelOptionsHtml(){
   return `<option value="">All levels</option>` + LEVELS.map(l=>`<option value="${l.id}" ${state.pickLevel===l.id?'selected':''}>${esc(l.label)}${counts[l.id] ? ` · ${counts[l.id]} course${counts[l.id]>1?'s':''}` : ' · none yet'}</option>`).join('');
 }
 export function myExams(student){
-  const codes = new Set(myModules(student).map(m=>m.code));
-  return state.exams.filter(e => codes.has(e.code)).sort((a,b)=> (a.exam_date||'').localeCompare(b.exam_date||''));
+  return examsFor(state.exams, myModules(student)); // this student's courses only, each exam once, by date
 }
 export function nextClass(student){
   const now=new Date(); const dayNames=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
@@ -497,22 +497,7 @@ export function renderWeekGrid(student){
   const mods = mySessions(student); // a 3-hour class is one entry in its first hour, not three
   card.innerHTML = `<h2><span class="htitle">Weekly timetable</span>${mods.length ? ' <span class="row"><button class="btn small secondary" id="exportIcsBtn">Add to calendar</button><button class="btn small terracotta" id="exportPdfBtn">Export PDF</button></span>' : ''}</h2>`;
   if(mods.length===0){ card.appendChild(Object.assign(document.createElement('div'),{className:'empty-state',textContent:'Your week fills in as you add modules.'})); return card; }
-  const table=document.createElement('table'); table.className='grid';
-  let thead='<tr><th class="timecol">Time</th>'+DAYS.map(d=>`<th>${d}</th>`).join('')+'</tr>';
-  let rows='';
-  HOURS.forEach(h=>{
-    const hourNum=Number(h.split(':')[0]);
-    rows+=`<tr><td class="timecol">${h}</td>`;
-    DAYS.forEach(day=>{
-      const cellMods = mods.filter(m=> m.day===day && Number(m.start_time.split(':')[0])===hourNum);
-      rows+=`<td>${cellMods.map(m=>`<div class="cell-mod"><b>${esc(m.code)}</b>${esc(m.start_time)}–${esc(m.end_time||'')}<br>${esc(m.venue||'TBC')}${m.lecturer ? `<br><span class="muted">${esc(m.lecturer)}</span>` : ''}</div>`).join('')}</td>`;
-    });
-    rows+='</tr>';
-  });
-  table.innerHTML = thead+rows;
-  const scroller = document.createElement('div'); scroller.className = 'tablewrap'; // scrolls sideways on a phone
-  scroller.appendChild(table);
-  card.appendChild(scroller);
+  card.appendChild(renderWeekView({ student, classes:mods, exams:myExams(student), studyEnabled:state.caps.v5 }));
   setTimeout(()=>{
     document.getElementById('exportPdfBtn').onclick = ()=>exportPdf(student);
     document.getElementById('exportIcsBtn').onclick = ()=>exportCalendar(student);

@@ -39,3 +39,13 @@ test('sortPlan does not change its input', ()=>{
   sortPlan(p);
   assert.equal(p[0].day, 'Friday');
 });
+
+import { updateBlock } from '../../js/lib/studyplan.js';
+test('updateBlock changes one block, validates, and keeps order', ()=>{
+  const plan = [{ ...ok, id:'a' }, { ...ok, id:'b', day:'Friday' }];
+  const r = updateBlock(plan, 'b', { day:'Monday', start:'08:00', end:'09:00', note:' ch 3 ' });
+  assert.deepEqual(r.map(b=>b.id), ['b', 'a']);
+  assert.equal(r[0].note, 'ch 3');
+  assert.throws(()=>updateBlock(plan, 'a', { end:'13:00' }), /after/);
+  assert.throws(()=>updateBlock(plan, 'zzz', {}), /no longer/);
+});
