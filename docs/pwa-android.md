@@ -65,4 +65,4 @@ Change `appId` in `capacitor.config.json` to the package ID you want before the 
 
 ## Pictures from uneswa.ac.sz
 
-The welcome page loads photos directly from the university website (`js/views/landing.js`, `PHOTOS`). If the university moves or removes a file, that picture hides itself and the page still works. Once the site is hosted by the university, you may prefer to copy the images into `icons/` or an `images/` folder so they work offline and never break.
+The five photos on the welcome page are copies of pictures from the University of Eswatini website, saved in `img/uneswa/` and listed in `js/views/landing.js` (`PHOTOS`). Because they are part of the app they always show, work offline and need no request to another site. They belong to the university: ask for permission to use them, or swap in the university's own files with the same names.

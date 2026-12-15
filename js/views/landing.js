@@ -1,4 +1,3 @@
-import { externalAllowed } from './consent.js';
 import { esc } from '../util.js';
 import { state } from '../state.js';
 
@@ -6,13 +5,14 @@ import { state } from '../state.js';
    form beside it, what the app does, who it is for, and common questions.
    Pictures are loaded from the University of Eswatini website (uneswa.ac.sz). Each one
    hides itself if it cannot load (offline, or the address changes), so nothing breaks. */
-const BASE = 'https://www.uneswa.ac.sz/wp-content/uploads/';
+// Copies of photos from the University of Eswatini website (uneswa.ac.sz), kept in img/uneswa/
+// so they always show, load fast, work offline and need no request to another site.
 export const PHOTOS = {
-  hero:          BASE + '2025/04/IMG_1218-1024x683.jpg',
-  undergraduate: BASE + '2026/11/R6EC0096-1024x683.jpg',
-  postgraduate:  BASE + '2026/11/PHO05277-1024x683.jpg',
-  distance:      BASE + '2025/04/distance-learning-1024x684.jpg',
-  research:      BASE + '2019/09/IMG_1904-1024x683.jpg',
+  hero:          'img/uneswa/hero.jpg',
+  undergraduate: 'img/uneswa/undergraduate.jpg',
+  postgraduate:  'img/uneswa/postgraduate.jpg',
+  distance:      'img/uneswa/distance.jpg',
+  research:      'img/uneswa/research.jpg',
 };
 
 const ICONS = {
@@ -46,7 +46,7 @@ export const FAQ = [
 ];
 
 const icon = name=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
-const photo = (src, cls)=>!externalAllowed() ? `<span class="${cls} nophoto" aria-hidden="true"></span>` : `<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+const photo = (src, cls)=>`<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
 
 /** Wraps the sign-in form (`gate`) in the welcome page. */
 export function renderLanding(gate){

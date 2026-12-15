@@ -21,7 +21,7 @@ export function showConsent({ force = false } = {}){
   const now = readChoice()?.choice;
   bar.innerHTML = `<div class="consentbody">
       <b>Cookies and storage</b>
-      <p>We keep what the app needs on your device: your sign-in, your timetable and your settings. That is always on. If you allow optional content, we also load fonts from Google and photos from uneswa.ac.sz, which tells those sites that you visited.
+      <p>We keep what the app needs on your device: your sign-in, your timetable and your settings. That is always on. If you allow optional content, we also load the site's fonts from Google, which tells Google that you visited.
         <a href="cookies.html" target="_blank" rel="noopener">Read the cookie policy</a></p>
     </div>
     <div class="consentbtns">

@@ -186,24 +186,21 @@ test('notifications: a count on the bell, new ones marked, read once viewed, fil
   assert.deepEqual(errors, []);
 });
 
-test('cookie notice: shown first, essential only means no outside fonts or photos, and it can be changed later', async ()=>{
+test('cookie notice: shown first, essential only means no outside fonts, photos still show, and it can be changed later', async ()=>{
   const { page, errors } = await openApp(browser, server.url, v6Seed(), { localStorage:{ uneswa_consent:'' } });
   await page.waitForSelector('#consentBar');
-  assert.equal(await page.locator('.landing img').count(), 0, 'no photos before the visitor agrees');
-  assert.ok(await page.locator('.landing .nophoto').count() >= 1);
+  assert.ok(await page.locator('.landing img').count() >= 5, 'the photos are part of the app, so they show before any choice');
   assert.equal(await page.locator('link[href*="fonts.googleapis"]').count(), 0);
   assert.match(await page.getAttribute('#consentBar a', 'href'), /cookies\.html/);
   await page.click('#consentEssential');
   assert.equal(await page.locator('#consentBar').count(), 0);
   assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('uneswa_consent'))).choice, 'essential');
-  assert.equal(await page.locator('.landing img').count(), 0);
   await page.reload();
   assert.equal(await page.locator('#consentBar').count(), 0, 'not asked again');
 
   await page.click('#cookieSettings');
   await page.waitForSelector('#consentBar');
   await page.click('#consentAll');
-  await page.waitForFunction(()=>document.querySelectorAll('.landing img').length > 0);
   await page.waitForSelector('link[href*="fonts.googleapis"]', { state:'attached' });
   assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('uneswa_consent'))).choice, 'all');
   assert.deepEqual(errors, []);

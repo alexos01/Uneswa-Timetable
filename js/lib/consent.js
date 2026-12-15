@@ -1,5 +1,5 @@
 // Cookie and storage choice. Essential storage (your sign-in, your timetable, your settings) is always on.
-// Optional: fonts from Google and photos from uneswa.ac.sz, which make a request to those sites.
+// Optional: fonts from Google, which make a request to Google.
 // Pure, unit tested.
 export const CONSENT_KEY = 'uneswa_consent';
 export const CONSENT_VERSION = 1;

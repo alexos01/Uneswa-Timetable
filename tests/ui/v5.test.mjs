@@ -304,15 +304,16 @@ test('subjects get their own colour in the timetable', async ()=>{
 });
 
 // Welcome page, terms, verification, installability.
-test('welcome page: photos, sections and the sign-in form together; a failed photo hides itself', async ()=>{
+test('welcome page: photos (saved in the app, so they always show), sections and the sign-in form together', async ()=>{
   const { page, errors } = await openApp(browser, server.url, v5Seed());
   assert.match(await page.textContent('.herotitle'), /classes, exams and study time/);
   assert.equal(await page.locator('#herogate #gateForm').count(), 1, 'the sign-in form sits inside the header');
   assert.deepEqual(await page.$$eval('.lsection h2', h=>h.map(x=>x.textContent)), ['What you get', 'For every kind of student', 'How it works', 'Questions']);
   assert.equal(await page.locator('.featuregrid .feature').count(), 6);
   const srcs = await page.$$eval('.landing img', i=>i.map(x=>x.src));
-  assert.ok(srcs.length >= 5 && srcs.every(s=>s.startsWith('https://www.uneswa.ac.sz/wp-content/uploads/')), String(srcs));
-  await page.waitForFunction(()=>[...document.querySelectorAll('.landing img')].every(i=>i.hidden), null, { timeout:5000 }); // no network in tests
+  assert.ok(srcs.length >= 5 && srcs.every(s=>s.startsWith(server.url + 'img/uneswa/')), String(srcs));
+  await page.waitForFunction(()=>[...document.querySelectorAll('.landing img')].every(i=>i.complete && i.naturalWidth > 600), null, { timeout:8000 });
+  assert.equal(await page.locator('.landing img[hidden]').count(), 0, 'every photo loaded');
   assert.match(await page.textContent('#footer'), /Terms/);
   assert.deepEqual(errors, []);
 });

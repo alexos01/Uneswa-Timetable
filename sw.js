@@ -5,9 +5,9 @@
 
    App files are fetched from the network first, so a deploy reaches students on
    their next visit, and fall back to the copy when the network is slow or gone.
-   Add any new file under js/, css/, vendor/ or icons/ to APP_FILES:
+   Add any new file under js/, css/, vendor/, icons/ or img/ to APP_FILES:
    tests/unit/sw.test.mjs fails until you do. */
-const CACHE = 'uneswa-app-v4';
+const CACHE = 'uneswa-app-v5';
 const FONT_CACHE = 'uneswa-fonts-v1';
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -104,6 +104,11 @@ const APP_FILES = [
   'icons/icon-512.png',
   'icons/icon-maskable-192.png',
   'icons/icon-maskable-512.png',
+  'img/uneswa/distance.jpg',
+  'img/uneswa/hero.jpg',
+  'img/uneswa/postgraduate.jpg',
+  'img/uneswa/research.jpg',
+  'img/uneswa/undergraduate.jpg',
 ];
 
 self.addEventListener('install', event=>{

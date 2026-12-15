@@ -24,7 +24,7 @@ async function appFiles(){
 test('the service worker caches every file the app loads', async ()=>{
   const cached = new Set(await appFiles());
   const needed = [
-    ...(await walk('js')), ...(await walk('css')), ...(await walk('icons')),
+    ...(await walk('js')), ...(await walk('css')), ...(await walk('icons')), ...(await walk('img')),
     ...(await walk('vendor')).filter(f=>f.endsWith('.js')),
     'index.html', 'manifest.webmanifest',
   ].map(f=>relative('.', f).split(sep).join('/')); // sw.js uses "/" on every OS

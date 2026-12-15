@@ -116,7 +116,7 @@ The bell in the header shows how many announcements and class notices you have n
 
 ### Cookies
 
-The app sets no advertising or tracking cookies. A notice on first visit lets people allow optional content (Google Fonts, and photos from uneswa.ac.sz) or choose essential only; `cookies.html` lists everything stored. Change `consent-fonts.js` and `js/lib/consent.js` together if you add another outside service, and bump `CONSENT_VERSION` so people are asked again.
+The app sets no advertising or tracking cookies. A notice on first visit lets people allow optional content (Google Fonts) or choose essential only; `cookies.html` lists everything stored. Change `consent-fonts.js` and `js/lib/consent.js` together if you add another outside service, and bump `CONSENT_VERSION` so people are asked again.
 
 ### Push notifications (web)
 
