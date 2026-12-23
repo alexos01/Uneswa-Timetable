@@ -25,6 +25,8 @@ export async function initShell({ onBack, onResume } = {}){
     if(platformName === 'android') await StatusBar.setBackgroundColor({ color: '#1F3D2E' });
   }catch(err){ console.warn('StatusBar', err); }
   App.addListener('backButton', ({ canGoBack })=>{
+    const sheet = document.querySelector('dialog[open]');
+    if(sheet){ sheet.close(); return; }     // a sheet such as directions or settings closes first
     if(onBack && onBack()) return;          // the app handled it (e.g. left a sub-tab)
     if(canGoBack) window.history.back(); else App.minimizeApp();
   });

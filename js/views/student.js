@@ -1,4 +1,5 @@
 import { appBase } from '../lib/site.js';
+import { findItButton, campusGuideButton } from './directions.js';
 import { sb, checkSemesterReset, fetchStudent, saveStudent, ensureCampus, goneOffline, studentAccountStatus, studentSignIn, studentSignOut } from '../db.js';
 import { getToken } from '../student-token.js';
 import { afterSignIn, renderVerifyEmail } from './staff.js';
@@ -331,6 +332,7 @@ function homePage(student){
     banner.className='today-banner';
     banner.innerHTML = `<h2 class="next">${esc(when)} ${esc(nc.mod.start_time)} · ${esc(nc.mod.code)}</h2>
       <div class="subd">${esc(nc.mod.venue||'Venue to be confirmed')}${nc.mod.end_time ? ` · until ${esc(nc.mod.end_time)}` : ''}</div>
+      <div class="bannernav">${findItButton(nc.mod.venue, { onDark:true })}${campusGuideButton({ onDark:true })}</div>
       ${change ? `<div class="bannerchange kind-${esc(change.kind)}">${esc(noticeSummary(change))}${change.title?` · ${esc(change.title)}`:''}</div>` : ''}`;
   } else {
     banner.className='today-banner empty';
@@ -655,7 +657,7 @@ export function renderExamsCard(student){
   if(exams.length===0){ card.innerHTML += `<div class="muted">No exam dates published yet for your modules.</div>`; }
   else exams.forEach(e=>{
     const row=document.createElement('div'); row.className='examrow';
-    row.innerHTML = `<span><b>${esc(e.code)}</b> &nbsp; <span class="muted">${esc(e.venue||'Venue TBC')}</span></span>
+    row.innerHTML = `<span><b>${esc(e.code)}</b> &nbsp; <span class="muted">${esc(e.venue||'Venue TBC')}</span>${findItButton(e.venue)}</span>
       <span>${e.exam_date?formatDay(e.exam_date):'Date to be confirmed'} · ${esc(e.start_time||'')}</span>`;
     card.appendChild(row);
   });

@@ -6,8 +6,9 @@
    App files are fetched from the network first, so a deploy reaches students on
    their next visit, and fall back to the copy when the network is slow or gone.
    Add any new file under js/, css/, vendor/, icons/ or img/ to APP_FILES:
-   tests/unit/sw.test.mjs fails until you do. */
-const CACHE = 'uneswa-app-v7';
+   tests/unit/sw.test.mjs fails until you do. Campus photos (campus/) are not in the
+   list: each is kept the first time a student opens directions to that place. */
+const CACHE = 'uneswa-app-v8';
 const FONT_CACHE = 'uneswa-fonts-v1';
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -27,6 +28,8 @@ const APP_FILES = [
   'js/db.js',
   'js/lib/announcements.js',
   'js/lib/calendar.js',
+  'js/lib/campus.js',
+  'js/lib/campus-data.js',
   'js/lib/csv.js',
   'js/lib/agenda.js',
   'js/lib/documents.js',
@@ -77,6 +80,7 @@ const APP_FILES = [
   'js/views/admin-students.js',
   'js/views/admin.js',
   'js/views/announcements.js',
+  'js/views/directions.js',
   'js/views/documents.js',
   'js/views/footer.js',
   'js/views/groups.js',

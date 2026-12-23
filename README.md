@@ -1,6 +1,6 @@
 # UNESWA Timetable
 
-Personal class and exam timetable for University of Eswatini students. Pick your campus, faculty, course and year, tick your modules, and the weekly timetable builds itself. It exports to PDF and to your calendar, works offline, and reminds you before class and when a class is late, cancelled or moved.
+Personal class and exam timetable for University of Eswatini students. Pick your campus, faculty, course and year, tick your modules, and the weekly timetable builds itself. It exports to PDF and to your calendar, works offline, and reminds you before class and when a class is late, cancelled or moved. On the Kwaluseni campus, **Find it** beside a venue shows the way there from the main gate, with photos, steps to tick off and the room on the campus map (directions and photos from [uneswa-nav](https://github.com/Vehzaaa/uneswa-nav) by Vezokuhle Simelane; see [`campus/README.md`](campus/README.md)).
 
 - **Web:** https://alexos01.github.io/Uneswa-Timetable/ (GitHub Pages, served straight from `main`). It can be installed from the browser and opens with no connection; changes made offline sync when the connection returns.
 - **Android / iOS:** the same code inside a [Capacitor](https://capacitorjs.com) shell, with reminders that fire when the app is closed
@@ -35,6 +35,7 @@ supabase/migrations/     SQL to run once in the Supabase SQL editor
 supabase/functions/      send-push Edge Function (Deno) and its setup
 android/  ios/           native projects
 assets/                  icon and splash sources (SVG); PNGs rendered from them
+campus/                  building photos and campus map for Find it (credits in campus/README.md)
 tests/unit  tests/ui  tests/db  tests/functions
 ```
 
