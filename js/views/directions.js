@@ -44,11 +44,11 @@ function mapHtml(room, open){
 }
 
 /** Opens directions to a place and/or map room. `venue` is what the timetable said, shown for reference. */
-export function openPlace({ place, room }, { venue = '', back = false } = {}){
+export function openPlace({ place, room, code = '' }, { venue = '', back = false } = {}){
   const dlg = sheet();
   const title = place ? place.short : room.label;
   const steps = place?.steps || [];
-  const sub = [room && place ? `${room.label} · ${room.name}` : '', venue && normalDiffers(venue, place, room) ? `Timetable says “${venue}”` : ''].filter(Boolean).join(' · ');
+  const sub = [room && place ? `${room.label} · ${room.name}` : '', code ? `Room ${code} is in this building` : '', venue && venue.trim() !== code && normalDiffers(venue, place, room) ? `Timetable says “${venue}”` : ''].filter(Boolean).join(' · ');
   dlg.innerHTML = head(title, back) + (place ? `
     <section class="sheetsec"><h3 class="navname">${esc(place.name)}</h3>
       <div class="muted">${esc(place.desc)}</div>${sub ? `<div class="muted navsub">${esc(sub)}</div>` : ''}</section>

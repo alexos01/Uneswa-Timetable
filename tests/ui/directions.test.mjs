@@ -52,12 +52,14 @@ test('Find it on the next class opens walking directions to its building', async
 });
 
 test('venues we cannot place get no button; the campus guide finds a room by its map code', async ()=>{
-  const { page, errors } = await studentWithCsc111(legacySeed());
+  const seed = legacySeed();
+  seed.tables.modules.find(m=>m.code === 'CSC211').venue = 'LAB 1';
+  const { page, errors } = await studentWithCsc111(seed);
   await page.click('[data-page=modules]');
-  await page.locator('#modList .modrow', { hasText:'CSC211' }).locator('input').check(); // venue G.005
+  await page.locator('#modList .modrow', { hasText:'CSC211' }).locator('input').check(); // venue LAB 1
   await page.click('[data-page=home]');
   await page.waitForSelector('.today-banner');
-  assert.equal(await page.locator('[data-findvenue="G.005"]').count(), 0);
+  assert.equal(await page.locator('[data-findvenue="LAB 1"]').count(), 0);
   await page.click('.today-banner [data-campusguide]');
   const sheet = page.locator('#navSheet');
   await sheet.waitFor();
@@ -77,4 +79,16 @@ test('no directions are offered on other campuses', async ()=>{
   await page.evaluate(async ()=>{ const { state } = await import('./js/state.js'); state.campusId = 'luyengo'; const { render } = await import('./js/render.js'); render(); });
   await page.waitForSelector('.today-banner');
   assert.equal(await page.locator('[data-findvenue], [data-campusguide]').count(), 0);
+});
+
+test('a classroom number such as G.005 opens its building and says which room', async ()=>{
+  const seed = legacySeed();
+  seed.tables.modules.find(m=>m.id === 'm1').venue = 'G005/G006';
+  const { page, errors } = await studentWithCsc111(seed);
+  await page.click('.today-banner [data-findvenue]');
+  const sheet = page.locator('#navSheet');
+  await sheet.waitFor();
+  assert.equal(await sheet.locator('#navTitle').textContent(), 'Com');
+  assert.match(await sheet.locator('.navsub').textContent(), /Room G005 is in this building · Timetable says “G005\/G006”/);
+  assert.deepEqual(errors, []);
 });
