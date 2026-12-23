@@ -17,3 +17,9 @@ its text into this folder as `LICENSE-uneswa-nav`.
 Thank you, Vezokuhle, for walking the campus, taking the photos and writing the directions.
 
 The map is a photo of the university's own campus map poster.
+
+## Live map
+
+"Live map with GPS" links to https://nav.inframap.online/, the satellite map with GPS that
+uneswa-nav opens as its Smart Map. It is a separate website, not part of this app: it opens
+in the browser, needs internet, and works only while that site is up.

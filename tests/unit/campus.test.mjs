@@ -41,7 +41,7 @@ test('a map code finds the room, and its building when there are directions to i
 });
 
 test('unknown, vague or missing venues offer nothing rather than a wrong building', ()=>{
-  for(const v of ['', null, 'TBC', 'tba', 'G.005', 'S.2.55', 'Hall', 'LAB 1', 'M', 'Other course', 'E 6', 'Science'])
+  for(const v of ['', null, 'TBC', 'tba', 'Hall', 'LAB 1', 'M', 'Other course', 'Science', 'C.1.05', 'X12'])
     assert.equal(findVenue(v), null, `venue ${JSON.stringify(v)}`);
 });
 
@@ -75,4 +75,26 @@ test('every place has steps, and every photo and the map exist', async ()=>{
     assert.ok(r.x > 0 && r.x < 100 && r.y > 0 && r.y < 100, r.label);
     if(r.place) assert.ok(PLACES.some(p=>p.id === r.place), r.label);
   }
+});
+
+test('classroom numbers find their building however they are written', ()=>{
+  for(const v of ['G.005', 'G005', 'g 005', 'G.1', 'G.020', 'G005/G006', 'G005 / G006', 'G.005, G.006'])
+    assert.equal(placeOf(v), 'com', v);
+  assert.equal(placeOf('S.2.55'), 'science');
+  assert.equal(placeOf('S255'), 'science');
+  assert.equal(findVenue('G005/G006').code, 'G005');
+  assert.equal(findVenue('G.005').code, 'G.005');
+});
+
+test('map codes may be written with a dot or space', ()=>{
+  assert.equal(roomOf('E.6'), 'E6');
+  assert.equal(roomOf('E 6'), 'E6');
+  assert.equal(roomOf('e6'), 'E6');
+});
+
+test('a venue of several rooms uses the first one we can place', ()=>{
+  assert.equal(placeOf('MPH & Tent 1'), 'mph');
+  assert.equal(placeOf('LAB 1 / MPH'), 'mph');
+  assert.equal(placeOf('Tent 1 or Tent 2'), 'tents');
+  assert.equal(findVenue('LAB 1 / LAB 2'), null);
 });

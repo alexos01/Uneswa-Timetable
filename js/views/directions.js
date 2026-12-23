@@ -7,6 +7,10 @@ import { findVenue, navAvailable, searchPlaces, PLACES, ROOMS } from '../lib/cam
    Directions and photos come from uneswa-nav by Vezokuhle Simelane (Vehzaaa), MIT: see campus/README.md. */
 
 const TIP_KEY = 'uneswa.navTipSeen';
+/** The live GPS map that uneswa-nav opens ("Smart Map"): a separate website, opened in the browser. */
+export const LIVE_MAP_URL = 'https://nav.inframap.online/';
+const liveMapLink = ()=>`<a class="navlive" href="${LIVE_MAP_URL}" target="_blank" rel="noopener"><span class="navlivedot" aria-hidden="true"></span>
+  <span><b>Live map with GPS</b><br><span class="muted">See where you are on a satellite map. Opens in your browser, needs internet.</span></span><span aria-hidden="true">↗</span></a>`;
 const photo = name=>`campus/photos/${encodeURIComponent(name)}.webp`;
 const tipSeen = ()=>{ try{ return localStorage.getItem(TIP_KEY) === '1'; }catch{ return false; } };
 const hideTip = ()=>{ try{ localStorage.setItem(TIP_KEY, '1'); }catch{} };
@@ -44,11 +48,11 @@ function mapHtml(room, open){
 }
 
 /** Opens directions to a place and/or map room. `venue` is what the timetable said, shown for reference. */
-export function openPlace({ place, room }, { venue = '', back = false } = {}){
+export function openPlace({ place, room, code = '' }, { venue = '', back = false } = {}){
   const dlg = sheet();
   const title = place ? place.short : room.label;
   const steps = place?.steps || [];
-  const sub = [room && place ? `${room.label} · ${room.name}` : '', venue && normalDiffers(venue, place, room) ? `Timetable says “${venue}”` : ''].filter(Boolean).join(' · ');
+  const sub = [room && place ? `${room.label} · ${room.name}` : '', code ? `Room ${code} is in this building` : '', venue && venue.trim() !== code && normalDiffers(venue, place, room) ? `Timetable says “${venue}”` : ''].filter(Boolean).join(' · ');
   dlg.innerHTML = head(title, back) + (place ? `
     <section class="sheetsec"><h3 class="navname">${esc(place.name)}</h3>
       <div class="muted">${esc(place.desc)}</div>${sub ? `<div class="muted navsub">${esc(sub)}</div>` : ''}</section>
@@ -58,10 +62,11 @@ export function openPlace({ place, room }, { venue = '', back = false } = {}){
     <section class="sheetsec"><h3>From the main gate</h3>
       <ol class="navsteps">${steps.map((s, i)=>`<li><button type="button" aria-pressed="false" data-step="${i}"><span class="navnum" aria-hidden="true">${i + 1}</span><span>${esc(s)}</span></button></li>`).join('')}</ol></section>
     ${mapHtml(room || ROOMS.find(r=>r.place === place.id), false)}
+    <div class="sheetsec">${liveMapLink()}</div>
     <div class="navprogress" role="status"><span class="navbar"><span style="width:0%"></span></span><b>Step 0 of ${steps.length}</b></div>`
   : `<section class="sheetsec"><h3 class="navname">${esc(room.name)}</h3>
       <div class="muted">There are no walking directions to ${esc(room.label)} yet. It is marked on the map below.</div></section>
-    ${mapHtml(room, true)}`) + `<p class="navcredit muted">Directions and photos: <a href="https://github.com/Vehzaaa/uneswa-nav" target="_blank" rel="noopener">uneswa-nav</a> by Vezokuhle Simelane</p>`;
+    ${mapHtml(room, true)}<div class="sheetsec">${liveMapLink()}</div>`) + `<p class="navcredit muted">Directions and photos: <a href="https://github.com/Vehzaaa/uneswa-nav" target="_blank" rel="noopener">uneswa-nav</a> by Vezokuhle Simelane</p>`;
 
   const done = new Set();
   const bar = dlg.querySelector('.navbar span'), label = dlg.querySelector('.navprogress b');
@@ -86,7 +91,7 @@ const normalDiffers = (venue, place, room)=>![place?.short, place?.name, room?.l
 /** Every place, with a search box: for finding somewhere that is not on the timetable. */
 export function openGuide(){
   const dlg = sheet();
-  dlg.innerHTML = head('Campus guide') + `<section class="sheetsec"><input type="search" id="navSearch" placeholder="Search: MPH, Library, SLT, E6…" aria-label="Search places" autocomplete="off"></section>
+  dlg.innerHTML = head('Campus guide') + `<section class="sheetsec"><input type="search" id="navSearch" placeholder="Search: MPH, Library, SLT, E6…" aria-label="Search places" autocomplete="off">${liveMapLink()}</section>
     <div class="navlist" id="navList"></div>`;
   const list = dlg.querySelector('#navList');
   const draw = q=>{
