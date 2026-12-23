@@ -8,8 +8,12 @@ Campus guide come from **uneswa-nav** by **Vezokuhle Simelane** (GitHub: Vehzaaa
 - `../js/lib/campus-data.js`: `locations.json` (places, steps) and `kwaluseni_nodes.json`
   (map codes and positions), with venue spellings and the room-to-building links added here.
 
-uneswa-nav is used under the MIT licence. **To do before release:** copy the licence text with
-Vezokuhle Simelane's copyright line into this folder as `LICENSE-uneswa-nav`. When this was added
-(December 2026) the repository had no LICENSE file yet.
+## Permission
+
+Vezokuhle Simelane agreed to this use of uneswa-nav, which he has said is released
+under the MIT licence. His repository has no LICENSE file yet; when one is added, copy
+its text into this folder as `LICENSE-uneswa-nav`.
+
+Thank you, Vezokuhle, for walking the campus, taking the photos and writing the directions.
 
 The map is a photo of the university's own campus map poster.
