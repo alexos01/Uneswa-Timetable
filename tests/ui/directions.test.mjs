@@ -64,6 +64,9 @@ test('venues we cannot place get no button; the campus guide finds a room by its
   const sheet = page.locator('#navSheet');
   await sheet.waitFor();
   assert.ok(await sheet.locator('.navrow').count() >= 17);
+  const live = sheet.locator('a.navlive');
+  assert.equal(await live.getAttribute('href'), 'https://nav.inframap.online/');
+  assert.equal(await live.getAttribute('target'), '_blank');
   await sheet.locator('#navSearch').fill('E6');
   await sheet.locator('.navrow', { hasText:'Old Lecture Theatre' }).click();
   await sheet.locator('.navpin').waitFor();
