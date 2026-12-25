@@ -217,7 +217,7 @@ async function saveStudentNow(student){
   if(!state.offline){
     const { data, error, signedOut } = await saveOwnRecord(sb, row);
     if(signedOut){ studentSignedOut(); return null; }
-    if(!error){ document.dispatchEvent(new CustomEvent('student:saved', { detail:data })); return keepSaved(data, row); }
+    if(!error){ state.lastSyncedAt = new Date().toISOString(); document.dispatchEvent(new CustomEvent('student:saved', { detail:data })); return keepSaved(data, row); }
     if(!isNetworkError(error)){ console.error(error); toast('Could not save: '+error.message); return null; }
     goneOffline();
   }
@@ -244,6 +244,7 @@ export async function fetchStudent(id){
     const { data, error } = await sb.rpc('student_get', { p_token: token });
     if(error) throw error;
     if(data?.error){ clearToken(); throw new SignedOutError(true); }
+    state.lastSyncedAt = new Date().toISOString();
     return data.student;
   }
   const { data, error } = await sb.from('students').select('*').eq('id', id).maybeSingle();

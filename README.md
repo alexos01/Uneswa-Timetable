@@ -96,7 +96,7 @@ Until the migrations run, the app works as it did before: one campus (Kwaluseni)
 
 ### One login and roles (migration 006)
 
-After running `004`, `005` and then `006_role_requests.sql`, there is one sign-in page for everyone. A student number goes down the student path; an email asks for a password. After creating an account the person says what they are. Student works at once. Lecturer, class rep and admin are **requests**: a campus admin approves lecturer and class rep requests for their campus under **Admin → Role requests**, and only a super admin approves an admin request. Nobody can give themselves a role. A person with more than one role (for example a student who is a class rep) sees a switcher at the top of the page. Until `006` runs, the separate Student and Staff tabs stay.
+After running `004`, `005` and then `006_role_requests.sql`, there is one sign-in page for everyone. A student number goes down the student path; an email asks for a password. After creating an account the person says what they are. Student works at once. Lecturer, class rep and admin are **requests**: a campus admin approves lecturer and class rep requests for their campus under **Admin → Approvals** (which also holds groups and staff timetables waiting for approval; **Admin → Overview** counts what is waiting), and only a super admin approves an admin request. Nobody can give themselves a role. A person with more than one role (for example a student who is a class rep) sees a switcher at the top of the page. Until `006` runs, the separate Student and Staff tabs stay.
 
 ### Grades, focus, Moodle, rotating weeks and dark mode (migration 007)
 

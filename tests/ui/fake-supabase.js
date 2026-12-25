@@ -317,7 +317,7 @@
       async resend({ email }){ window.__FAKE_LOG__.push({ resend:email }); return { data:{}, error:null }; },
       async resetPasswordForEmail(email){ window.__FAKE_LOG__.push({ reset:email }); return { data:{}, error:null }; },
       async updateUser({ data, password }){ window.__FAKE_LOG__.push({ updateUser:{ data, password } }); if(session && data) session.user.user_metadata = { ...(session.user.user_metadata || {}), ...data }; return { data:{ user:session?.user }, error:null }; },
-      async signOut(){ setSession(null); return { error:null }; },
+      async signOut(opts){ window.__FAKE_LOG__.push({ signOut:opts?.scope || 'local' }); setSession(null); return { error:null }; },
       onAuthStateChange(cb){ authListeners.push(cb); return { data:{ subscription:{ unsubscribe(){} } } }; },
     },
   };

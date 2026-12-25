@@ -4,38 +4,14 @@ import { progName, state, yearLabel } from '../state.js';
 import { esc, toast } from '../util.js';
 import { repCourses } from '../lib/announcements.js';
 import { announcementCard, sortAnnouncements } from './announcements.js';
-import { loadLecturerCodes, renderSessionsEditor } from './lecturer.js';
-import { renderNoticeForm, renderNoticeList } from './notices.js';
-import { renderMyGroups } from './groups.js';
-import { staffHeader, signOut } from './staff.js';
+import { renderTeachingSpace } from './lecturer.js';
 
 /* Class rep
    A class rep is assigned module codes like a lecturer (lecturer_modules). They post
    class notices and move sessions for those codes, and post announcements to the
    courses those codes are taught on, optionally to one year. */
-export function renderRep(){
-  const wrap = document.createElement('div');
-  wrap.innerHTML = staffHeader() + `<div id="repBody"><div class="muted">Loading your modules…</div></div>`;
-  setTimeout(async ()=>{
-    document.getElementById('signOutBtn').onclick = signOut;
-    const codes = await loadLecturerCodes();
-    const body = document.getElementById('repBody');
-    if(!body) return;
-    body.innerHTML = '';
-    const grid = document.createElement('div'); grid.className = 'grid2';
-    const left = document.createElement('div');
-    left.appendChild(renderNoticeForm(codes, { onPosted: ()=>render() }));
-    left.appendChild(renderCourseAnnouncementForm(codes));
-    const right = document.createElement('div');
-    right.appendChild(renderNoticeList(codes, { title:'Upcoming notices for your modules', canDelete:true, onChange: ()=>render() }));
-    right.appendChild(renderMyAnnouncements());
-    right.appendChild(renderSessionsEditor(codes));
-    right.appendChild(renderMyGroups());
-    grid.append(left, right);
-    body.appendChild(grid);
-  },0);
-  return wrap;
-}
+export const renderRep = ()=>renderTeachingSpace({ bodyId:'repBody', noticesTitle:'Upcoming notices for your modules',
+  extraLeft:codes=>[renderCourseAnnouncementForm(codes)], extraRight:()=>[renderMyAnnouncements()] });
 
 function renderCourseAnnouncementForm(codes){
   const card = document.createElement('div'); card.className = 'card';

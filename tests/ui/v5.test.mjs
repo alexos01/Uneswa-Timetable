@@ -105,7 +105,7 @@ test('lecturer proposes a group, adds a session that must name a lecturer', asyn
 test('campus admin approves a waiting group and rejects nothing else', async ()=>{
   const { page, errors } = await openApp(browser, server.url, v5Seed());
   await staffSignIn(page, 'kadmin@test.local');
-  await page.click('[data-t="groups"]');
+  await page.click('[data-t="approvals"]');
   await page.waitForSelector('[data-approve]');
   assert.match(await page.textContent('.card'), /Choir practice/);
   await page.click('[data-approve="grp-wait"]');
@@ -403,7 +403,7 @@ test('settings: account, reminders, default view, install, help and legal links'
   await studentSignIn(page); await pickCsc111(page);
   await page.click('[data-page=settings]');
   await page.waitForSelector('#set-legal');
-  assert.deepEqual(await page.$$eval('.settings .card h2', h=>h.map(x=>x.textContent)), ['Account', 'Reminders', 'Appearance', 'Timetable', 'This device', 'Help', 'About and privacy']);
+  assert.deepEqual(await page.$$eval('.settings .card h2', h=>h.map(x=>x.textContent)), ['Account', 'Reminders', 'Appearance', 'Timetable', 'Sync and this device', 'Help', 'About and privacy']);
   assert.match(await page.textContent('#set-account'), /Test Student[\s\S]*202100123/);
   assert.equal(await page.locator('#studentCampusSel option').count(), 3);
   await page.fill('#notifMins', '25'); await page.press('#notifMins', 'Tab');

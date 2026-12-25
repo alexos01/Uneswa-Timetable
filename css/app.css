@@ -564,3 +564,10 @@ dialog.navsheet{padding-bottom:0;}
 .aiask{margin-top:4px;}
 .aicell{padding:4px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;font:inherit;}
 .aigroup summary{cursor:pointer;}
+.overviewstats{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));}
+.todolist{margin:0;padding-left:18px;line-height:1.9;}
+.todolist .linkbtn{text-align:left;}
+.teachday{padding:8px 0;border-top:1px solid var(--line);}
+.teachday:first-of-type{border-top:0;}
+.teachday .tdtitle{font-weight:700;margin-bottom:2px;}
+.teachday.today .tdtitle{color:var(--terracotta);}

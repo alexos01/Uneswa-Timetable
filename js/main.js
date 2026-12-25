@@ -229,6 +229,7 @@ async function pullOwnRecord({ now = false } = {}){
 }
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) pullOwnRecord(); });
 window.addEventListener('focus', pullOwnRecord);
+document.addEventListener('app:sync-now', async ()=>{ await pullOwnRecord({ now:true }); toast('Up to date'); redrawWhenIdle(); });
 setInterval(pullOwnRecord, 30000);
 
 /* Live between devices: after each save this device sends a bare "changed" signal on a channel named

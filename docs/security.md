@@ -18,7 +18,7 @@ What was checked, what was changed, and what is still yours to do. Last reviewed
 | Check for exposed files | See "Still yours to do" below. |
 | Secure API endpoints | The Edge Functions only talk to fixed hosts (`learn.uneswa.ac.sz`), do not follow redirects, cap the size of answers and never log addresses, tokens or passwords. |
 | Check CORS settings | The two Moodle functions answer any origin, but still need Supabase's API key header; they hold nothing a stranger could use without a student's own Moodle details. |
-| Add security headers | Every page now has a Content Security Policy (scripts only from the app itself and one pinned PDF library, no inline scripts, no plugins, forms only to itself) and a strict referrer policy. The PDF library loaded from a CDN now has a subresource integrity hash. |
+| Add security headers | Every page has a Content Security Policy (scripts only from the app itself, no inline scripts, no plugins, forms only to itself; connections only to the app, Supabase and Anthropic) and a strict referrer policy. Every library is vendored in `vendor/` and served by the app; nothing is loaded from a CDN. |
 | Secure database access | Row-level security on all tables; the browser only holds the public anon key. |
 | Run a full security audit | This page is the audit. It is not a substitute for a penetration test before a wide launch. |
 
