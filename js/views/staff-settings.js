@@ -5,20 +5,19 @@ import { BRANDS, BRAND_KEY, THEMES, THEME_KEY, cleanBrand, cleanTheme } from '..
 import { ROLE_LABEL } from './admin-staff.js';
 import { showConsent } from './consent.js';
 import { setPref } from './prefs.js';
+import { render } from '../render.js';
 
 /* Settings for lecturers, class reps and admins: the same appearance choices students have, plus the account. */
 const get = (k, clean)=>{ try{ return clean(localStorage.getItem(k)); }catch{ return 'auto'; } };
 
 export const settingsButtonHtml = ()=>'<button class="btn secondary small" id="staffSettingsBtn" type="button">Settings</button>';
 
-export function openStaffSettings(){
-  document.getElementById('staffSettings')?.remove();
+/** The settings every staff member has: appearance, account and password, privacy, signing out.
+    Shown in a pop-up for lecturers and class reps, and as the first card of Admin → Settings for admins. */
+export function staffSettingsHtml(){
   const s = state.staff, email = s?.email || state.session?.user?.email || '';
-  const dlg = document.createElement('dialog'); dlg.id = 'staffSettings'; dlg.className = 'sheet';
-  dlg.setAttribute('aria-labelledby', 'ssTitle');
   const theme = get(THEME_KEY, cleanTheme), brand = get(BRAND_KEY, cleanBrand);
-  dlg.innerHTML = `<form method="dialog" class="sheethead"><h2 id="ssTitle">Settings</h2><button class="btn secondary small" value="close" aria-label="Close settings">Close</button></form>
-    <section class="sheetsec"><h3>Appearance</h3>
+  return `<section class="sheetsec"><h3>Appearance</h3>
       <div class="field"><label for="ssTheme">Colour theme</label><select id="ssTheme">${THEMES.map(t=>`<option value="${t.id}" ${theme === t.id ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></div>
       <div class="field"><label for="ssBrand">Colours</label><select id="ssBrand">${BRANDS.map(t=>`<option value="${t.id}" ${brand === t.id ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}</select></div>
       <div class="muted">Saved with your account, so your other devices look the same.</div></section>
@@ -33,18 +32,20 @@ export function openStaffSettings(){
     <section class="sheetsec"><div class="row"><button class="btn secondary danger" id="ssOut" type="button">Sign out</button>
       <button class="btn secondary danger" id="ssOutAll" type="button">Sign out on all devices</button></div>
       <div class="muted" style="margin-top:6px;">Use this if you signed in on a shared or lost computer or phone.</div></section>`;
-  document.body.appendChild(dlg);
-  const q = x=>dlg.querySelector(x);
+}
+
+export function bindStaffSettings(root, close = ()=>{}){
+  const q = x=>root.querySelector(x);
+  const signOutHere = ()=>document.getElementById('signOutBtn')?.click() || document.getElementById('obSignOut')?.click();
   q('#ssTheme').onchange = e=>setPref('theme', e.target.value);
   q('#ssBrand').onchange = e=>setPref('brand', e.target.value);
-  q('#ssCookies').onclick = ()=>{ dlg.close(); showConsent({ force:true }); };
-  q('#ssOut').onclick = ()=>{ dlg.close(); document.getElementById('signOutBtn')?.click() || document.getElementById('obSignOut')?.click(); };
+  q('#ssCookies').onclick = ()=>{ close(); showConsent({ force:true }); };
+  q('#ssOut').onclick = ()=>{ close(); signOutHere(); };
   q('#ssOutAll').onclick = async ()=>{
     if(!confirm('Sign out everywhere, including this device?')) return;
     const { error } = await sb.auth.signOut({ scope:'global' });
     if(error){ toast(error.message); return; }
-    dlg.close();
-    document.getElementById('signOutBtn')?.click() || document.getElementById('obSignOut')?.click();
+    close(); signOutHere();
     toast('Signed out on all devices');
   };
   q('#ssSetPass').onclick = async e=>{
@@ -56,6 +57,23 @@ export function openStaffSettings(){
     toast(error ? error.message : 'Password changed');
     if(!error) q('#ssPass').value = '';
   };
+}
+
+const isAdminRole = ()=>['campus_admin', 'super_admin'].includes(state.staff?.role) || !!state.staff?.legacy;
+
+export function openStaffSettings(){
+  // Admins have one place for every setting: Admin → Settings.
+  if(isAdminRole() && document.querySelector('.admintabs')){
+    state.adminTab = 'settings'; render();
+    setTimeout(()=>document.getElementById('adminAccount')?.scrollIntoView({ block:'start' }), 50);
+    return;
+  }
+  document.getElementById('staffSettings')?.remove();
+  const dlg = document.createElement('dialog'); dlg.id = 'staffSettings'; dlg.className = 'sheet';
+  dlg.setAttribute('aria-labelledby', 'ssTitle');
+  dlg.innerHTML = `<form method="dialog" class="sheethead"><h2 id="ssTitle">Settings</h2><button class="btn secondary small" value="close" aria-label="Close settings">Close</button></form>` + staffSettingsHtml();
+  document.body.appendChild(dlg);
+  bindStaffSettings(dlg, ()=>dlg.close());
   dlg.addEventListener('close', ()=>dlg.remove());
   dlg.addEventListener('click', e=>{ if(e.target === dlg) dlg.close(); }); // a tap outside closes it
   dlg.showModal();

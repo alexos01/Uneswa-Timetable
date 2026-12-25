@@ -12,7 +12,7 @@ import { courseTimetable, exportCoursePdf, exportPdf } from '../pdf.js';
 import { saveText, shareBlob } from '../platform.js';
 import { savedPdf, timetablePdf } from '../timetable-pdf.js';
 import { templateHeader, toCsv } from '../lib/csv.js';
-import { render } from '../render.js';
+import { render, renderStatus } from '../render.js';
 import { browsableModules, facName, moduleYear, progName, state, yearLabel } from '../state.js';
 import { KIND_LABEL, LEVELS, OTHER_GROUPS, facultyChoices, isGroup, kindOf, levelCounts, programmesFor } from '../lib/levels.js';
 import { esc, toast } from '../util.js';
@@ -506,10 +506,24 @@ export async function toggleModuleGroup(student, ids, checked){
   }
   student.semester_version = state.meta.semester_version;
   student.updated_at = new Date().toISOString();
-  // Show the change at once and save behind it: the page stays where it is.
-  render();
+  // Show the change at once and save behind it. On the Modules page nothing is rebuilt: the pickers,
+  // the list and its scroll stay exactly as they are; only the ticks and "My registered courses" change.
+  if(!updateModulesInPlace(student)) render();
   document.dispatchEvent(new CustomEvent('timetable:changed'));
   await saveStudent(student);
+}
+
+/** Brings the Modules page in line with the student's modules without redrawing it. False when that page is not showing. */
+export function updateModulesInPlace(student){
+  const list = document.getElementById('modList'), mine = document.getElementById('myCourses');
+  if(!list || !mine) return false;
+  const have = new Set(student.module_ids || []);
+  document.querySelectorAll('#modList input[data-ids], #searchList input[data-ids]').forEach(cb=>{
+    cb.checked = cb.getAttribute('data-ids').split(',').some(id=>have.has(id));
+  });
+  mine.replaceWith(renderMyCourses(student));
+  renderStatus();
+  return true;
 }
 
 /** The student's classes and exams as an .ics file for their phone or Google calendar. */
@@ -577,7 +591,7 @@ export function renderSearchList(student, q){
 }
 
 export function renderMyCourses(student){
-  const card=document.createElement('div'); card.className='card';
+  const card=document.createElement('div'); card.className='card'; card.id='myCourses';
   const rotOf = ()=>rotationOf(student);
   const mods = mySessions(student);
   const uniqueCodes = new Set(mods.map(m=>m.code));
@@ -600,7 +614,7 @@ export function renderMyCourses(student){
       // Rotating weeks: say which sessions meet in week A, week B or every week.
       g.insertAdjacentHTML('beforeend', `<div class="rotlist">${byProg[pid].map(s=>`<label class="rotrow"><span><b>${esc(s.code)}</b> ${esc(s.day)} ${esc(s.start_time || '')}</span>
         <select data-pattern="${esc(s.id)}" aria-label="Weeks for ${esc(s.code)} ${esc(s.day)}"><option value="">Every week</option><option value="A" ${rot.pattern[s.id] === 'A' ? 'selected' : ''}>Week A only</option><option value="B" ${rot.pattern[s.id] === 'B' ? 'selected' : ''}>Week B only</option></select></label>`).join('')}</div>`);
-      g.querySelectorAll('[data-pattern]').forEach(sel=>{ sel.onchange = ()=>saveExtras(student, { rotation:setPattern(rotOf(), sel.dataset.pattern, sel.value) }); });
+      g.querySelectorAll('[data-pattern]').forEach(sel=>{ sel.onchange = ()=>saveExtras(student, { rotation:setPattern(rotOf(), sel.dataset.pattern, sel.value) }, { redraw:false }); });
     }
     card.appendChild(g);
   });

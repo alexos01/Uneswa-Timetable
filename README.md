@@ -115,11 +115,23 @@ supabase functions deploy moodle-calendar
 
 **Email confirmation and the 404 page.** When someone confirms their email, Supabase sends them to the *Site URL* from the dashboard (Authentication → URL Configuration). Set it to exactly where the app lives (for example `https://alexos01.github.io/Uneswa-Timetable/`, later `https://uneswa.ac.sz/...`) and add the same address under *Redirect URLs*. The app asks for that address itself when someone signs up, and it signs them in as soon as the link opens ("Email confirmed. You're signed in.") and then asks what they are. If the link lands on a page that does not exist, `404.html` (served by GitHub Pages for any missing address) sends them to the app and keeps the sign-in that came with the link. An expired or used link gets a plain explanation instead of a blank page. If someone confirms on their phone while the sign-up screen is still open on a laptop, the laptop carries on by itself.
 
-**Several devices.** Light or dark and the colour choice are saved with the account (the student record, or the staff sign-in) and applied on every device. Lecturers, class reps and admins now have a Settings button in their header (appearance, change password, terms and privacy, sign out). A student's own record is re-fetched when the app comes back into view and every minute while open, so a task added on a phone shows on the laptop without a reload; unsent changes made offline are sent first.
+**Several devices.** Light or dark and the colour choice are saved with the account (the student record, or the staff sign-in) and applied on every device. Lecturers and class reps have a Settings button in their header (appearance, change password, terms and privacy, sign out, sign out on all devices). For admins the same button opens **Admin → Settings**, which holds everything in one place: their account and appearance, the semester label and new-semester reset, the official timetable PDF, the other official PDFs (exam, room and faculty timetables, which used to have their own tab) and duplicate clean-up. A student's own record is re-fetched when the app comes back into view and every minute while open, so a task added on a phone shows on the laptop without a reload; unsent changes made offline are sent first.
 
 **Colours.** Settings → Appearance → Colours: *UNESWA* uses the crest's navy, maroon and gold (with the crest in the header), *Timetable green* is the original look, and *Automatic* picks UNESWA when the app is served from `uneswa.ac.sz`. Light and dark both work for every role, including admin and lecturer screens. The colours live in the `[data-brand=uneswa]` block at the end of `css/app.css`, so changing them to the university's exact brand colours is a few lines.
 
 **Install options.** `manifest.webmanifest` also sets `launch_handler` (re-use the open window), `edge_side_panel`, and a `.ics` file handler (installed app: opening a saved calendar file imports it). Also set: `protocol_handlers` (`web+uneswa:tasks`, `web+uneswa:exams` and so on open that page), `share_target` (sharing text or a link to the installed app opens Tasks with it typed in as a new task) and `note_taking` (a system "new note" opens Tasks ready to type). Not set, on purpose: `iarc_rating_id` (needs a real rating from IARC, which you get when you publish to the Play Store), `related_applications` (add your Play Store package id here once the Android app is published; it stays empty and `prefer_related_applications` is false until then) and `widgets` (Windows-only, needs a service-worker feature that reads the saved timetable, and cannot be tested here).
+
+**PDF designs.** **Export PDF** (and Settings → Download PDF, and a course's download under Modules) asks which design to use, and remembers the choice:
+
+| Design | For |
+|---|---|
+| Colourful week | The week as a calendar, a colour per module, each class as long as it really is, with a module key (venues and lecturers). Exams follow as date cards with a countdown. |
+| Ink saver | The same calendar in black and white with no shading, for the print shop. |
+| Night | The calendar on dark pages, for reading on a phone at night. |
+| Day by day | Each day as a list in time order on a tall A4 page, easy on a phone screen. |
+| Large print | The day-by-day list in bigger, high-contrast type. |
+
+Saturday and Sunday appear only when a class falls on them, the hours stretch to fit early and late classes, and classes that overlap sit side by side. Everything is drawn with jsPDF's own shapes and Helvetica (`js/pdf.js`, with the layout maths in `js/lib/pdf-layout.js`), so files are small and need no network.
 
 **Rotating weeks.** Settings → Rotating weeks. The student says which week this is (A or B), then sets each class to every week, week A or week B under Modules.
 
@@ -151,7 +163,7 @@ To add staff, the person first opens **Staff → Create a staff account**. An ad
 
 Under **Staff → Class timetable** (or **Exam timetable**), upload the timetable as a CSV file saved from Excel or Google Sheets. **Download CSV template** gives the columns: `Code, Day, Start, End, Venue, Course, Faculty` (`Date` instead of `Day` for exams). The app shows how many rows are ready and which lines it will skip before writing anything, and importing the same file twice adds nothing. When the university only publishes a PDF, use **AI Import**. Claude (`claude-opus-5-6`) reads the whole PDF and breaks it down into classes and exams, each with the group it is for. Everything goes into the timetable at once, with a summary per group. You can then fix any cell, ask Claude for a change in plain words ("Friday afternoon was missed"), or **Undo this import**. Each admin pastes their own Anthropic API key under **AI Import**. It is kept only in that browser, sent only to Anthropic, and the import uses the admin's API credit. Create the key in the Claude Console (platform.claude.com → API keys). The model needs the Anthropic organisation to keep 30-day data retention, which is the default. The SDK is bundled in `vendor/anthropic-sdk.mjs` by `npm run vendor`.
 
-Upload the PDF itself under **Staff → Settings → Official timetable PDF** as well. Students find it at the bottom of **My Timetable**, and it opens offline.
+Upload the PDF itself under **Admin → Settings → Official timetable PDF** as well. Students find it at the bottom of **My Timetable**, and it opens offline.
 
 ### Student passwords
 

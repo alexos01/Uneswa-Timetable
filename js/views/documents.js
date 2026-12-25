@@ -28,7 +28,8 @@ export function renderAdminDocuments(){
     card.innerHTML = `<div class="infobox">Official PDFs switch on once <code>supabase/migrations/005_levels_groups_study_documents.sql</code> has been run in the Supabase SQL editor.</div>`;
     return card;
   }
-  card.innerHTML = `<h2><span class="htitle">Official PDF timetables</span> <span class="pill">${state.documents.length}</span></h2>
+  card.innerHTML = `<h2><span class="htitle">More official PDFs</span> <span class="pill">${state.documents.length}</span></h2>
+    <p class="muted" style="margin:0 0 10px;">Exam, room and faculty timetables, listed for students under Official PDFs.</p>
     <div class="field"><label for="docKind">Type</label><select id="docKind">${DOC_KINDS.map(k=>`<option value="${k.id}">${esc(k.label)}</option>`).join('')}</select></div>
     <div class="field"><label for="docTitle">Title</label><input id="docTitle" maxlength="140" placeholder="e.g. Semester 1 class timetable, Faculty of Science"></div>
     <div class="field"><label for="docSem">Semester (optional)</label><input id="docSem" maxlength="80" value="${esc(state.meta.semester && state.meta.semester !== 'Not set yet' ? state.meta.semester : '')}"></div>
