@@ -5,6 +5,7 @@ import { removeTimetablePdf, timetablePdf, uploadTimetablePdf } from '../timetab
 import { render } from '../render.js';
 import { bindStaffSettings, staffSettingsHtml } from './staff-settings.js';
 import { renderAdminDocuments } from './documents.js';
+import { renderScaleEditor, renderSchemeEditor } from './grading.js';
 
 const MAX_PDF_MB = 20; // the bucket's limit (migration 004)
 
@@ -30,6 +31,7 @@ export function renderAdminSettings(){
   const where = state.caps.campuses ? ` · ${esc(campusName(state.campusId))}` : '';
   wrap.innerHTML = `<div>
     <div class="card" id="adminAccount"><h2><span class="htitle">Your account</span></h2>${staffSettingsHtml()}</div>
+    <div id="gradingSlot"></div>
     <div class="card" id="adminCleanup"><h2><span class="htitle">Clean up duplicate entries</span></h2>
     ${(modDupeCount+examDupeCount) > 0
       ? `<div class="warnbox">Found ${modDupeCount} duplicate class session(s) and ${examDupeCount} duplicate exam entr${examDupeCount===1?'y':'ies'}, probably from importing the same file more than once. This removes the extras and keeps one copy of each.</div>
@@ -52,6 +54,8 @@ export function renderAdminSettings(){
   </div>`;
   const q = x=>wrap.querySelector(x);
   bindStaffSettings(q('#adminAccount'));
+  // Grading: the campus GPA scale and any module's marking scheme (admins can set every module).
+  q('#gradingSlot').replaceWith(renderScaleEditor(), renderSchemeEditor(state.modules.map(m=>m.code), { id:'adminScheme' }));
   if(state.caps.v5) q('#docsSlot').replaceWith(renderAdminDocuments()); else q('#docsSlot').remove();
   q('#saveSemBtn').onclick = async ()=>{
     try{ await updateSemester({ semester: q('#semInput').value||'Not set' }); toast('Label updated'); }

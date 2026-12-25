@@ -6,6 +6,7 @@ import { WEEKDAYS, sortSessions } from '../lib/modules.js';
 import { renderNoticeForm, renderNoticeList } from './notices.js';
 import { renderMyGroups } from './groups.js';
 import { staffHeader, signOut } from './staff.js';
+import { renderSchemeEditor } from './grading.js';
 
 /* Lecturer portal
    A lecturer sees only the module codes assigned to them on their campus. They can
@@ -37,6 +38,7 @@ export function renderTeachingSpace({ bodyId = 'lecBody', noticesTitle = 'Your u
     right.appendChild(renderNoticeList(codes, { title:noticesTitle, canDelete:true, onChange: ()=>render() }));
     extraRight(codes).forEach(c=>right.appendChild(c));
     right.appendChild(renderSessionsEditor(codes));
+    right.appendChild(renderSchemeEditor(codes)); // how marks count: staff have the final say
     right.appendChild(renderMyGroups());
     grid.append(left, right);
     body.appendChild(grid);

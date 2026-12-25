@@ -90,7 +90,7 @@ The live project was created by hand, so it has no migration history. The files 
 3. Run `002_announcements_and_notices.sql`.
 4. Run `003_class_reps_late_notices_push.sql`.
 5. Reload the app. Campuses, the Lecturer, Class rep and Staff tabs, announcements and "running late" notices switch on by themselves.
-6. Then run `004` (student passwords), `005` (levels, study plan, official PDFs) and `006` (one login and role requests) in that order.
+6. Then run `004` (student passwords), `005` (levels, study plan, official PDFs) and `006` (one login and role requests) in that order, then `007` and `008` (below).
 
 Until the migrations run, the app works as it did before: one campus (Kwaluseni), and any login counts as admin. Each feature checks for its migration first, so running them one at a time is fine.
 
@@ -120,6 +120,15 @@ supabase functions deploy moodle-calendar
 **Colours.** Settings → Appearance → Colours: *UNESWA* uses the crest's navy, maroon and gold (with the crest in the header), *Timetable green* is the original look, and *Automatic* picks UNESWA when the app is served from `uneswa.ac.sz`. Light and dark both work for every role, including admin and lecturer screens. The colours live in the `[data-brand=uneswa]` block at the end of `css/app.css`, so changing them to the university's exact brand colours is a few lines.
 
 **Install options.** `manifest.webmanifest` also sets `launch_handler` (re-use the open window), `edge_side_panel`, and a `.ics` file handler (installed app: opening a saved calendar file imports it). Also set: `protocol_handlers` (`web+uneswa:tasks`, `web+uneswa:exams` and so on open that page), `share_target` (sharing text or a link to the installed app opens Tasks with it typed in as a new task) and `note_taking` (a system "new note" opens Tasks ready to type). Not set, on purpose: `iarc_rating_id` (needs a real rating from IARC, which you get when you publish to the Play Store), `related_applications` (add your Play Store package id here once the Android app is published; it stays empty and `prefer_related_applications` is false until then) and `widgets` (Windows-only, needs a service-worker feature that reads the saved timetable, and cannot be tested here).
+
+**Marking schemes and the GPA scale (migration 008).** Run `008_grading_rules.sql` after 007. Staff then have the final say on how marks count:
+
+| Who | Sets | Where |
+|---|---|---|
+| Lecturer, class rep | Each of their modules' credits and how much assignments, quizzes, tests, exams and practicals count (adding up to 100%) | Marking schemes card on their page |
+| Campus admin | The campus GPA scale (bands, letters, points), and any module's scheme | Admin → Settings |
+
+A class rep can set a scheme first, but can't change or remove one a lecturer or admin set. The database enforces this and records who set each scheme, whatever the browser sends. On **Progress**, a student's subject averages weight each kind of work by the scheme (spread over the kinds marked so far), and the GPA uses the campus scale, weighted by module credits. Under **How your marks count**, a student sees each module's scheme and who set it, and can set their own scheme or scale only where staff haven't. Before 008, or where nothing is set, every mark counts the same and the GPA is a rough estimate on a generic 4.0 scale.
 
 **PDF designs.** **Export PDF** (and Settings → Download PDF, and a course's download under Modules) asks which design to use, and remembers the choice:
 

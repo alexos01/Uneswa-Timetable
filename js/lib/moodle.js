@@ -81,7 +81,7 @@ export function fromApi(data, { from = '' } = {}){
   }
   for(const g of data?.grades || []){
     if(!g.code) continue;
-    const kind = /exam/i.test(g.title) ? 'exam' : /quiz|test/i.test(g.title) ? 'test' : /prac|lab/i.test(g.title) ? 'practical' : 'assignment';
+    const kind = /exam/i.test(g.title) ? 'exam' : /quiz/i.test(g.title) ? 'quiz' : /test/i.test(g.title) ? 'test' : /prac|lab/i.test(g.title) ? 'practical' : 'assignment';
     grades.push({ uid:'mdl:g' + g.id, code:g.code, title:g.title || 'Moodle result', kind, score:g.score, outOf:g.outOf, weight:1, date:g.at ? local(g.at).date : '', note:'From Moodle', source:'moodle' });
   }
   return { tasks, tests: tests.sort((a, b)=>a.date.localeCompare(b.date)), grades };

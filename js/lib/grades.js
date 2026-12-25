@@ -1,7 +1,7 @@
 // Scores and grades. Pure, unit tested. Stored on the student record (extras.grades).
 export const MAX_GRADES = 300;
 export const GRADE_KINDS = [
-  { id:'test', label:'Test' }, { id:'assignment', label:'Assignment' }, { id:'exam', label:'Exam' },
+  { id:'test', label:'Test' }, { id:'assignment', label:'Assignment' }, { id:'quiz', label:'Quiz' }, { id:'exam', label:'Exam' },
   { id:'practical', label:'Practical' }, { id:'other', label:'Other' },
 ];
 export const KIND_LABEL = Object.fromEntries(GRADE_KINDS.map(k=>[k.id, k.label]));
@@ -36,16 +36,34 @@ export const percent = g=>g.outOf > 0 ? (g.score / g.outOf) * 100 : 0;
 const wmean = list=>{ const w = list.reduce((s, g)=>s + g.weight, 0); return w ? list.reduce((s, g)=>s + percent(g) * g.weight, 0) / w : 0; };
 const r1 = n=>Math.round(n * 10) / 10;
 
-/** Per subject: count, weighted average %, best and lowest %. Sorted by code. */
-export function subjectStats(grades){
+/* Marking schemes. A module's scheme says how much each kind of work counts (weights, in % adding to 100)
+   and how much the module counts towards the GPA (credits). Lecturers, class reps and admins set the
+   official one; a student may set their own, which applies only where staff have set nothing. */
+
+/** A subject's average. With `weights`, each kind is averaged first and the kinds are combined by their
+    weights, spread over the kinds that have marks so far (so a mid-semester average is still fair). */
+export function subjectAverage(list, weights){
+  if(!weights || !Object.keys(weights).length) return wmean(list);
+  const byKind = new Map();
+  for(const g of list) (byKind.get(g.kind) || byKind.set(g.kind, []).get(g.kind)).push(g);
+  let sum = 0, w = 0;
+  for(const [kind, items] of byKind){
+    const kw = Number(weights[kind]) || 0;
+    if(kw > 0){ sum += wmean(items) * kw; w += kw; }
+  }
+  return w ? sum / w : wmean(list); // marks only in kinds the scheme doesn't count: show them plainly
+}
+
+/** Per subject: count, average %, best and lowest %. Sorted by code. `schemes` maps a code to { weights }. */
+export function subjectStats(grades, schemes = {}){
   const by = new Map();
   for(const g of grades || []) (by.get(g.code) || by.set(g.code, []).get(g.code)).push(g);
-  return [...by].map(([code, list])=>({ code, count:list.length, average:r1(wmean(list)), best:r1(Math.max(...list.map(percent))), worst:r1(Math.min(...list.map(percent))) }))
+  return [...by].map(([code, list])=>({ code, count:list.length, average:r1(subjectAverage(list, schemes[code]?.weights)), best:r1(Math.max(...list.map(percent))), worst:r1(Math.min(...list.map(percent))) }))
     .sort((a, b)=>a.code.localeCompare(b.code));
 }
 /** Average over every subject, each subject counting once. 0 when there are no grades. */
-export function overallAverage(grades){
-  const s = subjectStats(grades);
+export function overallAverage(grades, schemes = {}){
+  const s = subjectStats(grades, schemes);
   return s.length ? r1(s.reduce((n, x)=>n + x.average, 0) / s.length) : 0;
 }
 /** 'up', 'down' or 'flat' comparing the newest three dated grades with the three before; '' if too few. */
@@ -56,14 +74,84 @@ export function trend(grades){
   const last = wmean(dated.slice(-n)), before = wmean(dated.slice(-2 * n, -n));
   return last - before > 2 ? 'up' : before - last > 2 ? 'down' : 'flat';
 }
-/** A generic 4.0 scale for an estimate only. Faculties differ, so the app says so. */
-export function gradePoint(pct){
-  return pct >= 80 ? 4 : pct >= 75 ? 3.7 : pct >= 70 ? 3.3 : pct >= 65 ? 3 : pct >= 60 ? 2.7 : pct >= 55 ? 2.3 : pct >= 50 ? 2 : pct >= 45 ? 1.3 : pct >= 40 ? 1 : 0;
+/** The generic 4.0 scale, used until the campus admin (or the student) sets one. Faculties differ, so the app says so. */
+export const DEFAULT_SCALE = [
+  { min:80, point:4, letter:'A' }, { min:75, point:3.7, letter:'A-' }, { min:70, point:3.3, letter:'B+' }, { min:65, point:3, letter:'B' },
+  { min:60, point:2.7, letter:'B-' }, { min:55, point:2.3, letter:'C+' }, { min:50, point:2, letter:'C' }, { min:45, point:1.3, letter:'D+' },
+  { min:40, point:1, letter:'D' }, { min:0, point:0, letter:'F' },
+];
+const byMin = bands=>[...bands].sort((a, b)=>b.min - a.min);
+/** The band a percentage falls in, on `scale` (highest `min` it reaches). */
+export const bandFor = (pct, scale = DEFAULT_SCALE)=>byMin(scale).find(b=>pct >= b.min) || { min:0, point:0, letter:'F' };
+export const gradePoint = (pct, scale = DEFAULT_SCALE)=>bandFor(pct, scale).point;
+export const maxPoint = (scale = DEFAULT_SCALE)=>Math.max(...scale.map(b=>b.point));
+
+/** GPA: each subject's grade point, weighted by its credits (1 when not set). */
+export function gpaEstimate(grades, { scale = DEFAULT_SCALE, schemes = {} } = {}){
+  const s = subjectStats(grades, schemes);
+  let pts = 0, cr = 0;
+  for(const x of s){ const c = Number(schemes[x.code]?.credits) || 1; pts += gradePoint(x.average, scale) * c; cr += c; }
+  return cr ? Math.round(pts / cr * 100) / 100 : 0;
 }
-export const gpaEstimate = grades=>{
-  const s = subjectStats(grades);
-  return s.length ? Math.round(s.reduce((n, x)=>n + gradePoint(x.average), 0) / s.length * 100) / 100 : 0;
-};
+
+/** '' when `weights` is a valid scheme: known kinds, each 0–100, adding up to 100. */
+export function validateWeights(weights){
+  const entries = Object.entries(weights || {}).filter(([, v])=>v !== '' && v != null && Number(v) !== 0);
+  if(!entries.length) return 'Give at least one kind of work a weight';
+  for(const [k, v] of entries){
+    if(!KIND_LABEL[k]) return 'Unknown kind of work';
+    const n = Number(v);
+    if(!(n > 0) || n > 100) return `${KIND_LABEL[k]} must be between 0 and 100%`;
+  }
+  const total = entries.reduce((t, [, v])=>t + Number(v), 0);
+  if(Math.abs(total - 100) > 0.5) return `The weights add up to ${r1(total)}%, not 100%`;
+  return '';
+}
+export const validateCredits = c=>(c === '' || c == null) ? '' : (Number(c) > 0 && Number(c) <= 60 ? '' : 'Credits must be between 0 and 60');
+/** Keeps only the kinds that count, as numbers. */
+export const cleanWeights = w=>Object.fromEntries(Object.entries(w || {}).filter(([k, v])=>KIND_LABEL[k] && Number(v) > 0).map(([k, v])=>[k, Number(v)]));
+
+/** '' when `bands` is a usable scale: 2–20 bands, distinct minimums 0–100, one starting at 0, points 0–10,
+    higher marks never earning fewer points. */
+export function validateScale(bands){
+  if(!Array.isArray(bands) || bands.length < 2 || bands.length > 20) return 'A scale needs between 2 and 20 bands';
+  for(const b of bands){
+    if(!(Number(b.min) >= 0 && Number(b.min) <= 100)) return 'Each band starts between 0 and 100%';
+    if(!(Number(b.point) >= 0 && Number(b.point) <= 10)) return 'Grade points must be between 0 and 10';
+    if(String(b.letter || '').length > 4) return 'Keep letters to 4 characters';
+  }
+  const mins = bands.map(b=>Number(b.min));
+  if(new Set(mins).size !== mins.length) return 'Two bands start at the same mark';
+  if(!mins.includes(0)) return 'One band must start at 0%';
+  const sorted = byMin(bands);
+  for(let i = 1; i < sorted.length; i++) if(Number(sorted[i].point) > Number(sorted[i - 1].point)) return 'A higher mark cannot earn fewer points';
+  return '';
+}
+export const cleanScale = bands=>byMin(bands).map(b=>({ min:Number(b.min), point:Number(b.point), letter:String(b.letter || '').trim().slice(0, 4) }));
+
+/** The scheme that applies to each code: staff's where set (they have the final say), else the student's own.
+    `official` is a list of module_grading rows; `own` is { code:{ credits, weights } }. */
+export function effectiveSchemes(codes, official = [], own = {}){
+  const staff = new Map((official || []).map(r=>[r.code, r]));
+  const out = {};
+  for(const code of codes){
+    const o = staff.get(code), mine = own?.[code];
+    if(o) out[code] = { credits:o.credits ?? null, weights:o.weights || {}, source:'staff', setBy:o.set_by_name || '', role:o.set_by_role || '', updatedAt:o.updated_at || '' };
+    else if(mine) out[code] = { credits:mine.credits ?? null, weights:mine.weights || {}, source:'own' };
+    else out[code] = { credits:null, weights:{}, source:'none' };
+  }
+  return out;
+}
+/** The scale that applies: the campus's if an admin set one, else the student's own, else the generic one. */
+export function effectiveScale(campusRow, own){
+  if(campusRow?.bands?.length) return { bands:campusRow.bands, source:'staff', setBy:campusRow.updated_by_name || '' };
+  if(own?.length) return { bands:own, source:'own' };
+  return { bands:DEFAULT_SCALE, source:'none' };
+}
+/** A staff member's role may replace the scheme last set by `previousRole`? A class rep can't overrule a
+    lecturer or admin; the database enforces the same. */
+export const RANK = { class_rep:1, lecturer:2, campus_admin:3, super_admin:3 };
+export const canOverride = (role, previousRole)=>!previousRole || (RANK[role] || 0) >= Math.min(2, RANK[previousRole] || 0);
 
 /** Adds marks that came from Moodle and refreshes ones already imported (a mark can change when a lecturer re-marks).
     Never removes anything, and never touches results the student typed in. */
