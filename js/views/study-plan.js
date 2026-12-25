@@ -34,13 +34,13 @@ export function renderStudyPlan(student){
       student.study_plan = addBlock(student.study_plan || [], { title:q('#spTitle').value, day:q('#spDay').value, start:q('#spStart').value, end:q('#spEnd').value, note:q('#spNote').value });
     }catch(e){ toast(e.message); return; }
     student.updated_at = new Date().toISOString();
-    await saveStudent(student); toast('Study block added'); render();
+    render(); toast('Study block added'); await saveStudent(student);
   };
   card.querySelectorAll('[data-del]').forEach(b=>{
     b.onclick = async ()=>{
       student.study_plan = removeBlock(student.study_plan || [], b.getAttribute('data-del'));
       student.updated_at = new Date().toISOString();
-      await saveStudent(student); render();
+      render(); await saveStudent(student);
     };
   });
   return card;

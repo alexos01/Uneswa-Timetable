@@ -84,8 +84,8 @@ test('sign up with email, say what you are, an admin approves, and you land in y
   // The campus admin sees it, with a count, and approves.
   await emailSignIn(page, 'kadmin@test.local');
   await page.waitForSelector('.admintabs');
-  assert.equal(await page.textContent('[data-t=requests] .tabcount'), '1');
-  await page.click('[data-t=requests]');
+  assert.equal(await page.textContent('[data-t=approvals] .tabcount'), '2', 'the request, and the group already waiting in the seed');
+  await page.click('[data-t=approvals]');
   await page.waitForSelector('#requestsCard [data-req]');
   assert.match(await page.textContent('#requestsCard'), /New Rep[\s\S]*Class rep[\s\S]*Kwaluseni[\s\S]*Class rep for BSc/);
   await page.click('[data-ok]');
@@ -111,7 +111,7 @@ test('an admin can reject a request, and the person is told', async ()=>{
   const { page, errors } = await openApp(browser, server.url, seed);
   await page.waitForSelector('#gateId');
   await emailSignIn(page, 'kadmin@test.local');
-  await page.click('[data-t=requests]'); await page.waitForSelector('[data-no]');
+  await page.click('[data-t=approvals]'); await page.waitForSelector('[data-no]');
   await page.click('[data-no]');
   await page.waitForFunction(()=>window.__FAKE_TABLES__.role_requests[0].status === 'rejected');
   assert.equal((await tables(page)).staff.some(s=>s.email === 'wanna@test.local'), false);

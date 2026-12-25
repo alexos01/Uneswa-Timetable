@@ -95,8 +95,8 @@ export function renderWeekView({ student, classes, exams, tasks = [], external =
     student.study_plan = next;
     student.updated_at = new Date().toISOString();
     state.focusBlock = focusId || null;
-    await saveStudent(student);
     render();
+    await saveStudent(student);
   }
 
   function wire(range, days){

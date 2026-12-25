@@ -30,13 +30,23 @@ export function openStaffSettings(){
     <section class="sheetsec"><h3>About and privacy</h3>
       <div class="row"><a class="btn secondary small" href="terms.html">Terms</a><a class="btn secondary small" href="privacy.html">Privacy</a><a class="btn secondary small" href="cookies.html">Cookies</a>
         <button class="btn secondary small" id="ssCookies" type="button">Cookie settings</button></div></section>
-    <section class="sheetsec"><div class="row"><button class="btn secondary danger" id="ssOut" type="button">Sign out</button></div></section>`;
+    <section class="sheetsec"><div class="row"><button class="btn secondary danger" id="ssOut" type="button">Sign out</button>
+      <button class="btn secondary danger" id="ssOutAll" type="button">Sign out on all devices</button></div>
+      <div class="muted" style="margin-top:6px;">Use this if you signed in on a shared or lost computer or phone.</div></section>`;
   document.body.appendChild(dlg);
   const q = x=>dlg.querySelector(x);
   q('#ssTheme').onchange = e=>setPref('theme', e.target.value);
   q('#ssBrand').onchange = e=>setPref('brand', e.target.value);
   q('#ssCookies').onclick = ()=>{ dlg.close(); showConsent({ force:true }); };
   q('#ssOut').onclick = ()=>{ dlg.close(); document.getElementById('signOutBtn')?.click() || document.getElementById('obSignOut')?.click(); };
+  q('#ssOutAll').onclick = async ()=>{
+    if(!confirm('Sign out everywhere, including this device?')) return;
+    const { error } = await sb.auth.signOut({ scope:'global' });
+    if(error){ toast(error.message); return; }
+    dlg.close();
+    document.getElementById('signOutBtn')?.click() || document.getElementById('obSignOut')?.click();
+    toast('Signed out on all devices');
+  };
   q('#ssSetPass').onclick = async e=>{
     const pw = q('#ssPass').value;
     if(pw.length < 8){ toast('Choose a password of at least 8 characters'); return; }

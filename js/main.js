@@ -97,6 +97,8 @@ function redrawWhenIdle(){
   window.scrollTo(0, y);
 }
 
+document.addEventListener('app:redraw-idle', ()=>redrawWhenIdle());
+
 const savedOn = at=>new Date(at).toLocaleString('en-GB', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
 
 /** Came back from an emailed link (confirm address, reset password): say what happened, clean the address,
@@ -212,14 +214,14 @@ if('launchQueue' in window) window.launchQueue.setConsumer(async params=>{
 /* Several devices: when the app comes back into view, or every minute while it is open, fetch the student's own
    record and use it if another device saved something newer (tasks, grades, appearance and so on). */
 let lastPull = 0;
-async function pullOwnRecord(){
-  if(!sb || state.offline || state.syncing || !state.currentStudentId || document.hidden || Date.now() - lastPull < 20000) return;
+async function pullOwnRecord({ now = false } = {}){
+  if(!sb || state.offline || state.syncing || !state.currentStudentId || (!now && (document.hidden || Date.now() - lastPull < 20000))) return;
   try{
     if((await pendingStudents()).length) return; // our own unsent changes come first
     lastPull = Date.now();
     const s = await fetchStudent(state.currentStudentId), cur = state.currentStudent;
     if(s && cur && s.id === cur.id && (s.updated_at || '') > (cur.updated_at || '')){
-      state.currentStudent = s;
+      Object.assign(cur, s); // in place: the page on screen keeps working on the same record
       applyPrefs(s.extras?.prefs);
       redrawWhenIdle();
     }
@@ -227,7 +229,31 @@ async function pullOwnRecord(){
 }
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) pullOwnRecord(); });
 window.addEventListener('focus', pullOwnRecord);
-setInterval(pullOwnRecord, 60000);
+document.addEventListener('app:sync-now', async ()=>{ await pullOwnRecord({ now:true }); toast('Up to date'); redrawWhenIdle(); });
+setInterval(pullOwnRecord, 30000);
+
+/* Live between devices: after each save this device sends a bare "changed" signal on a channel named
+   from a hash of the student number. The signal carries no data; the other devices fetch the record
+   through the usual signed-in path, so nothing private travels on the channel. */
+const DEVICE = Math.random().toString(36).slice(2);
+let meChannel = null, meFor = null;
+async function channelName(id){
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('uneswa-student:' + id)));
+  return 'me-' + [...bytes.slice(0, 12)].map(b=>b.toString(16).padStart(2, '0')).join('');
+}
+async function joinMeChannel(){
+  const id = state.currentStudentId;
+  if(!sb || !id || meFor === id || !crypto?.subtle) return;
+  if(meChannel){ try{ sb.removeChannel(meChannel); }catch{} meChannel = null; }
+  meFor = id;
+  meChannel = sb.channel(await channelName(id), { config:{ broadcast:{ self:false } } })
+    .on('broadcast', { event:'changed' }, ({ payload })=>{ if(payload?.device !== DEVICE) pullOwnRecord({ now:true }); })
+    .subscribe();
+}
+document.addEventListener('student:saved', ()=>{
+  joinMeChannel().then(()=>meChannel?.send({ type:'broadcast', event:'changed', payload:{ device:DEVICE } })).catch(()=>{});
+});
+setInterval(joinMeChannel, 5000);
 
 /* Confirmed your email in another tab or on another device: carry on here without asking again. */
 if(sb) sb.auth.onAuthStateChange((event, session)=>{

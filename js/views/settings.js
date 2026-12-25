@@ -11,7 +11,7 @@ import { isoOf, mondayOf } from '../lib/weekview.js';
 import { renderMoodleCard } from './moodle.js';
 import { saveExtras } from './extras.js';
 import { weekLetter } from '../lib/rotation.js';
-import { isNative, requestNotificationPermission } from '../platform.js';
+import { isNative, requestNotificationPermission, saveText } from '../platform.js';
 import { pushAvailable } from '../push.js';
 import { render } from '../render.js';
 import { state } from '../state.js';
@@ -73,19 +73,21 @@ export function renderSettings(student, { exportPdf, exportCalendar } = {}){
           <select id="defView"><option value="">Automatic (day on a phone, week on a computer)</option>
             ${[['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['agenda', 'Agenda']].map(([v, l])=>`<option value="${v}" ${savedView() === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="row"><button class="btn secondary" id="setCal">Add to calendar</button><button class="btn secondary" id="setPdf">Export PDF</button></div>
-        <div class="muted" style="margin-top:6px;">Both include your classes and exams.</div>`)}
-      ${state.caps.v7 ? section('rotation', 'Rotating weeks', `
+        <div class="muted" style="margin-top:6px;">Both include your classes and exams.</div>
+        ${state.caps.v7 ? `<div class="divider"></div><h3 style="margin:0 0 6px;">Rotating weeks</h3>
         <label class="row" style="font-size:14px;"><input type="checkbox" id="rotOn" ${rot.on ? 'checked' : ''}> My timetable has a week A and a week B</label>
         ${rot.on ? `<div class="field" style="margin-top:10px;"><label for="rotNow">This week is</label><select id="rotNow"><option value="A" ${thisLetter === 'A' ? 'selected' : ''}>Week A</option><option value="B" ${thisLetter === 'B' ? 'selected' : ''}>Week B</option></select></div>
-          <div class="muted">Then open <b>Modules</b> and set each class to week A, week B or every week.</div>` : '<div class="muted" style="margin-top:6px;">Turn this on if some of your classes only meet every second week.</div>'}`) : ''}
+          <div class="muted">Then open <b>Modules</b> and set each class to week A, week B or every week.</div>` : '<div class="muted" style="margin-top:6px;">Turn this on if some of your classes only meet every second week.</div>'}` : ''}`)}
     </div>
     <div>
       ${state.caps.v7 ? '<div id="moodleSlot"></div>' : ''}
-      ${section('device', 'This device', `
+      ${section('device', 'Sync and this device', `
         <div class="kv"><span>Connection</span><b>${state.offline ? 'Offline' : 'Online'}</b></div>
+        <div class="kv"><span>Last synced</span><b>${esc(savedOn(state.lastSyncedAt))}</b></div>
         <div class="kv"><span>Timetable last updated</span><b>${esc(savedOn(state.loadedAt))}</b></div>
         ${state.pendingSync ? `<div class="kv"><span>Waiting to sync</span><b>${state.pendingSync} change${state.pendingSync > 1 ? 's' : ''}</b></div>` : ''}
-        <div class="muted" style="margin:8px 0;">A copy of your timetable is kept on this device, so it opens with no connection.</div>
+        <div class="muted" style="margin:8px 0;">Sign in with the same student number on your phone and computer: a change on one shows on the others within seconds. A copy is also kept on this device, so it opens with no connection.</div>
+        <div class="row" style="margin-bottom:8px;"><button class="btn secondary" id="setSyncNow" ${state.offline ? 'disabled' : ''}>Sync now</button></div>
         ${isNative ? '' : `<div class="row"><button class="btn secondary" id="setInstall" ${canInstall ? '' : 'disabled'}>Install this app</button></div>
           <div class="muted" style="margin-top:6px;">${canInstall ? 'Adds UNESWA Timetable to your home screen.' : 'Already installed, or your browser offers it in its menu (on an iPhone: Share, then Add to Home Screen).'}</div>`}`)}
       ${section('help', 'Help', FAQ.map(([q, a])=>`<details class="faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')
@@ -94,7 +96,9 @@ export function renderSettings(student, { exportPdf, exportCalendar } = {}){
         <p style="margin:0 0 8px;"><a href="terms.html" target="_blank" rel="noopener">Terms and Conditions</a><br><a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a></p>
         <p style="margin:0 0 8px;"><a href="cookies.html" target="_blank" rel="noopener">Cookie Policy</a> · <button class="linkbtn" type="button" id="setCookies">Cookie settings</button></p>
         <p class="muted" style="margin:0 0 8px;">Student-built timetable app. Not an official University of Eswatini service.</p>
-        <a class="btn small danger" id="setDelete" href="${esc(mailto)}">Ask for my data to be deleted</a>`)}
+        <div class="row"><button class="btn small secondary" id="setExport" type="button">Download my data</button>
+          <a class="btn small danger" id="setDelete" href="${esc(mailto)}">Ask for my data to be deleted</a></div>
+        <div class="muted" style="margin-top:6px;">The download is everything the app keeps about you, as a file you can open or keep.</div>`)}
     </div></div>`;
 
   const q = s=>wrap.querySelector(s);
@@ -129,6 +133,14 @@ export function renderSettings(student, { exportPdf, exportCalendar } = {}){
   };
   q('#addRoleBtn')?.addEventListener('click', ()=>{ state.addingRole = true; render(); window.scrollTo(0, 0); });
   q('#setCookies').onclick = ()=>showConsent({ force:true });
+  q('#setSyncNow')?.addEventListener('click', ()=>{ document.dispatchEvent(new CustomEvent('app:sync-now')); toast('Syncing…'); });
+  q('#setExport').onclick = ()=>{
+    const { id, name, campus_id, module_ids, semester_version, history, study_plan, tasks, extras, updated_at } = student;
+    const data = JSON.stringify({ exported_at:new Date().toISOString(), student:{ id, name, campus_id, module_ids, semester_version, history, study_plan, tasks, extras, updated_at } }, null, 2);
+    saveText(data, `uneswa-timetable-data-${student.id}.json`, 'application/json')
+      .then(how=>toast(how === 'shared' ? 'Your data is ready to save' : 'Your data was downloaded'))
+      .catch(err=>{ if(!/cancel/i.test(err?.message || '')) toast('Could not save the file: ' + (err?.message || err)); });
+  };
   const saveNotif = ()=>{
     try{ localStorage.setItem('uneswa_notif', JSON.stringify(state.notif)); }catch{}
     document.dispatchEvent(new CustomEvent('timetable:changed'));

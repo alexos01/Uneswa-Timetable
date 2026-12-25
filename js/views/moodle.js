@@ -19,7 +19,6 @@ const readToken = id=>{ try{ return localStorage.getItem(tokenKey(id)) || ''; }c
 const writeToken = (id, v)=>{ try{ v ? localStorage.setItem(tokenKey(id), v) : localStorage.removeItem(tokenKey(id)); }catch{} };
 export const moodleConnected = id=>!!(readToken(id) || readUrl(id));
 const PROMPT_KEY = 'uneswa_moodle_prompt';
-const SIX_HOURS = 6 * 3600 * 1000;
 const readUrl = id=>{ try{ return localStorage.getItem(urlKey(id)) || ''; }catch{ return ''; } };
 const writeUrl = (id, v)=>{ try{ v ? localStorage.setItem(urlKey(id), v) : localStorage.removeItem(urlKey(id)); }catch{} };
 const daysAgo = n=>{ const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -74,7 +73,7 @@ export async function syncApi(student, { quiet = false } = {}){
   let marksAdded = 0;
   if(marks){ const g = mergeGrades(gradesOf(student), got.grades); marksAdded = g.added; patch.grades = g.grades; }
   await saveExtras(student, patch, { redraw:!quiet });
-  if(!quiet) toast(`Moodle: ${merged.added} new deadline${merged.added === 1 ? '' : 's'}${marks ? `, ${marksAdded} new mark${marksAdded === 1 ? '' : 's'}` : ''}`);
+  if(!quiet || merged.added || marksAdded) toast(`Moodle: ${merged.added} new deadline${merged.added === 1 ? '' : 's'}${marks ? `, ${marksAdded} new mark${marksAdded === 1 ? '' : 's'}` : ''}`);
   return { merged, marksAdded };
 }
 
@@ -85,7 +84,7 @@ export async function importFeed(student, text, { quiet = false } = {}){
   const merged = mergeTasks(student.tasks || [], tasks);
   student.tasks = merged.tasks;
   await saveExtras(student, { moodle:{ ...moodleOf(student), events:upcomingEvents(events, todayIso()), syncedAt:new Date().toISOString(), tasks:tasks.length } }, { redraw:!quiet });
-  if(!quiet) toast(`Imported from Moodle: ${merged.added} new deadline${merged.added === 1 ? '' : 's'}, ${events.length} event${events.length === 1 ? '' : 's'}`);
+  if(!quiet || merged.added) toast(`Imported from Moodle: ${merged.added} new deadline${merged.added === 1 ? '' : 's'}, ${events.length} event${events.length === 1 ? '' : 's'}`);
   return merged;
 }
 
@@ -96,11 +95,22 @@ export async function syncMoodle(student, { quiet = false } = {}){
     if(url) await importFeed(student, await fetchFeed(url), { quiet });
   }catch(e){ if(!quiet) toast(e.message); }
 }
-/** Refreshes in the background when the saved link is more than six hours old. */
-export function autoSync(student){
-  if(!state.caps.v7 || state.offline || !moodleConnected(student.id)) return;
+/** Keeps Moodle up to date on its own: on opening the app, on coming back to it, and every
+    AUTO_SYNC_MS while it is open. Another device's sync arrives through the student's own record,
+    so only a device holding a Moodle connection asks Moodle itself. The page is redrawn once the
+    student has stopped tapping (app:redraw-idle), never under their finger. */
+export const AUTO_SYNC_MS = 20 * 60 * 1000;
+export function autoSync(student, { force = false } = {}){
+  if(!student || !state.caps.v7 || state.offline || !moodleConnected(student.id) || autoSync.busy) return;
   const at = Date.parse(moodleOf(student).syncedAt) || 0;
-  if(Date.now() - at > SIX_HOURS && !autoSync.busy){ autoSync.busy = true; syncMoodle(student, { quiet:true }).finally(()=>{ autoSync.busy = false; render(); }); }
+  if(!force && Date.now() - at < AUTO_SYNC_MS) return;
+  autoSync.busy = true;
+  syncMoodle(student, { quiet:true }).finally(()=>{ autoSync.busy = false; document.dispatchEvent(new CustomEvent('app:redraw-idle')); });
+}
+if(typeof document !== 'undefined'){
+  const tick = ()=>{ if(!document.hidden && state.currentStudent) autoSync(state.currentStudent); };
+  document.addEventListener('visibilitychange', tick);
+  setInterval(tick, 60 * 1000);
 }
 
 /** The card in Settings: connect with a Moodle account, choose whether to share marks, sync, disconnect. */
@@ -111,17 +121,18 @@ export function renderMoodleCard(student){
   card.innerHTML = `<h2><span class="htitle">Moodle</span>${on ? ' <span class="tag">Connected</span>' : ''}</h2>
     ${token ? `<p class="muted" style="margin-top:0;">Connected${m.name ? ' as <b>' + esc(m.name) + '</b>' : ''}. Your courses, assignment deadlines and quizzes come in on their own, and you get reminders to study before they are due.</p>
       ${synced ? `<div class="kv"><span>Last synced</span><b>${esc(synced)}</b></div>` : ''}
+      <div class="muted" style="margin:2px 0 6px;">Syncs by itself when you open the app and every 20 minutes while it is open.</div>
       ${(m.courses || []).length ? `<div class="kv"><span>Courses found</span><b>${esc(m.courses.map(c=>c.code).join(', '))}</b></div>` : ''}
       <label class="check"><input type="checkbox" id="mdMarks" ${m.marks ? 'checked' : ''}> Also copy my marks from my Moodle modules into Progress</label>
       <div class="muted" style="margin:2px 0 8px;">${m.marks ? 'Marks are copied each time you sync. Untick to stop; marks already copied stay until you delete them.' : 'Off. Your marks are not read from Moodle.'}</div>
-      <div class="row"><button class="btn" id="mdSync">Sync now</button><button class="btn secondary danger" id="mdOff">Disconnect</button></div>`
+      <div class="row"><button class="btn secondary" id="mdSync">Sync now</button><button class="btn secondary danger" id="mdOff">Disconnect</button></div>`
     : `<p class="muted" style="margin-top:0;">Connect your <b>${esc(MOODLE_HOST)}</b> account and the app brings in your courses, assignment deadlines and quizzes, then reminds you to study before they come up.</p>
       <div class="field"><label for="mdUser">Moodle username</label><input id="mdUser" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
       <div class="field"><label for="mdPass">Moodle password</label><input id="mdPass" type="password" autocomplete="off"></div>
       <label class="check"><input type="checkbox" id="mdMarks"> Also copy my marks from my Moodle modules into Progress (optional)</label>
       <div class="muted" style="margin:6px 0 10px;">Your password is sent once, only to Moodle through our connection service, to get an access key. It is never saved. The key stays on this device, and Disconnect forgets it. Marks are copied only if you tick the box.</div>
       <div class="row"><button class="btn" id="mdLogin">Connect Moodle</button></div>
-      ${url ? `${synced ? `<div class="kv" style="margin-top:10px;"><span>Calendar last synced</span><b>${esc(synced)}</b></div>` : ''}<div class="row" style="margin-top:6px;"><button class="btn secondary" id="mdSync">Sync calendar now</button></div>` : ''}`}
+      ${url ? `${synced ? `<div class="kv" style="margin-top:10px;"><span>Calendar last synced</span><b>${esc(synced)}</b></div>` : ''}<div class="muted" style="margin:6px 0;">Your calendar syncs by itself when you open the app and every 20 minutes while it is open.</div><div class="row" style="margin-top:6px;"><button class="btn secondary" id="mdSync">Sync calendar now</button></div>` : ''}`}
     <details ${on && !token ? 'open' : ''} class="faq"><summary>Other ways: calendar link or file</summary>
       <p class="muted" style="margin:6px 0;">This only brings in deadlines and online sessions, and needs no password. In Moodle open <b>Calendar</b>, <b>Import or export calendars</b>, <b>Export calendar</b>, then copy the address (<code>${esc(MOODLE_URL_HELP)}</code>).</p>
       <div class="field"><label for="mdUrl">Calendar address</label><input id="mdUrl" type="url" autocomplete="off" placeholder="https://${esc(MOODLE_HOST)}/calendar/export_execute.php?..." value="${esc(url)}"></div>

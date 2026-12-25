@@ -6,6 +6,6 @@ import { withExtras } from '../lib/extras.js';
 export async function saveExtras(student, patch, { redraw = true } = {}){
   student.extras = withExtras(student, patch);
   student.updated_at = new Date().toISOString();
+  if(redraw) render(); // show the change at once; the save happens behind it
   await saveStudent(student);
-  if(redraw) render();
 }

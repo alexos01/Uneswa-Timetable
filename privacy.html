@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#1F3D2E">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://openrouter.ai https://api.anthropic.com https://generativelanguage.googleapis.com https://ollama.com https://cdnjs.cloudflare.com http://localhost:* http://127.0.0.1:*; worker-src 'self' blob: https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.anthropic.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="What UNESWA Timetable keeps about you and why.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -33,6 +33,7 @@
 <p>We do not collect your location, contacts, photos, payment details or browsing history. There are no advertisements and no advertising or analytics trackers in the service.</p>
 <h3>Who handles your data</h3>
 <ul><li><b>Supabase</b> hosts the database, sign-in and file storage for the service, and runs the connection service that talks to Moodle for students who choose to connect it.</li>
+<li><b>Anthropic</b> (Claude) reads timetable documents that administrators choose to import with the AI Import tool, using the administrator's own API key. Only the released timetable is sent, never student records.</li>
 <li><b>Google Fonts</b> supplies the typefaces. Loading them means your device contacts Google's servers.</li>
 <li><b>Your browser's or phone's push service</b> (for example Google or Apple) delivers reminders if you turn them on.</li>
 </ul>

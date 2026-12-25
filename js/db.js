@@ -1,5 +1,5 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY, DEFAULT_CAMPUS } from './config.js';
-import { render } from './render.js';
+import { render, renderStatus } from './render.js';
 import { state } from './state.js';
 import { toast } from './util.js';
 import { flushOutbox, isNetworkError, queueStudent, saveOwnRecord } from './sync.js';
@@ -190,7 +190,25 @@ export function checkSemesterReset(student){
 }
 /** Saves a student record. With no connection the change is kept on the device
     and sent later (js/sync.js), so this still succeeds offline. */
-export async function saveStudent(student){
+// Saves run one after another, so a quick second change can't be overtaken by a slower first one.
+let saveChain = Promise.resolve();
+export function saveStudent(student){
+  const run = saveChain.then(()=>saveStudentNow(student));
+  saveChain = run.catch(()=>{});
+  return run;
+}
+/** Takes in what the server sent back, unless the student changed something else while it was on its way.
+    The record is updated in place, so the page that is showing it keeps working on the same object. */
+function keepSaved(data, row){
+  const cur = state.currentStudent;
+  if(cur && cur.id === data.id){
+    if((cur.updated_at || '') <= (row.updated_at || '') && cur !== data) Object.assign(cur, data);
+    return cur;
+  }
+  state.currentStudent = data;
+  return data;
+}
+async function saveStudentNow(student){
   const row = { ...student };
   if(state.caps.campuses) row.campus_id = row.campus_id || state.campusId;
   else delete row.campus_id;
@@ -199,13 +217,13 @@ export async function saveStudent(student){
   if(!state.offline){
     const { data, error, signedOut } = await saveOwnRecord(sb, row);
     if(signedOut){ studentSignedOut(); return null; }
-    if(!error){ state.currentStudent = data; return data; }
+    if(!error){ state.lastSyncedAt = new Date().toISOString(); document.dispatchEvent(new CustomEvent('student:saved', { detail:data })); return keepSaved(data, row); }
     if(!isNetworkError(error)){ console.error(error); toast('Could not save: '+error.message); return null; }
     goneOffline();
   }
   await queueStudent(row);
-  state.currentStudent = row;
-  return row;
+  renderStatus(); // "1 change waiting to sync": the page itself was redrawn before the save
+  return keepSaved(row, row);
 }
 
 /** Marks the app offline after a request could not reach the server. */
@@ -226,6 +244,7 @@ export async function fetchStudent(id){
     const { data, error } = await sb.rpc('student_get', { p_token: token });
     if(error) throw error;
     if(data?.error){ clearToken(); throw new SignedOutError(true); }
+    state.lastSyncedAt = new Date().toISOString();
     return data.student;
   }
   const { data, error } = await sb.from('students').select('*').eq('id', id).maybeSingle();

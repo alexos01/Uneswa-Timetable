@@ -98,9 +98,14 @@ export function renderStatus(){
   document.body.classList.toggle('is-offline', !!state.offline);
 }
 
+// Redrawing the same page keeps the scroll position; moving to another page starts at the top.
+let lastTab = null;
 export function render(){
   renderStatus();
   const main = document.getElementById('main');
+  const sameTab = lastTab === state.tab, y = window.scrollY;
+  const focusKey = focusedKey();
+  main.style.minHeight = main.offsetHeight + 'px'; // no jump while the page is rebuilt
   main.innerHTML = '';
   if(!sb){ main.appendChild(renderNoConfig()); return; }
   if(!tabList().some(([id])=>id===state.tab)) state.tab = ['lecturer','rep'].includes(state.tab) ? 'staff' : 'student'; // e.g. after signing out
@@ -112,4 +117,20 @@ export function render(){
   else if(state.tab==='staff') main.appendChild(renderStaff());
   else main.appendChild(renderStudent());
   renderFooter();
+  main.style.minHeight = '';
+  lastTab = state.tab;
+  if(sameTab){ window.scrollTo(0, y); restoreFocus(focusKey); }
+}
+
+/** Something that finds the focused control again in the redrawn page: its id, or its data-* attributes. */
+function focusedKey(){
+  const el = document.activeElement;
+  if(!el || el === document.body || !el.closest?.('#main')) return null;
+  if(el.id) return '#' + CSS.escape(el.id);
+  const attrs = [...el.attributes].filter(a=>a.name.startsWith('data-')).map(a=>`[${a.name}="${CSS.escape(a.value)}"]`).join('');
+  return attrs ? el.tagName.toLowerCase() + attrs : null;
+}
+function restoreFocus(key){
+  if(!key) return;
+  try{ document.querySelector('#main ' + key)?.focus({ preventScroll:true }); }catch{}
 }

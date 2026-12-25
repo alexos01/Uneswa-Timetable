@@ -11,17 +11,18 @@ import { renderAdminNotices } from './admin-notices.js';
 import { renderAdminApprovals } from './groups.js';
 import { renderAdminRequests } from './admin-requests.js';
 import { renderAdminDocuments } from './documents.js';
+import { pendingApprovals, renderAdminOverview } from './admin-overview.js';
 import { staffHeader, signOut } from './staff.js';
 
 /* Admin view */
 const ADMIN_TABS = [
+  ['overview', 'Overview'],
   ['faculties', 'Faculties &amp; Courses'],
   ['modules', 'Class timetable'],
   ['exams', 'Exam timetable'],
   ['aiimport', 'AI Import'],
   ['notices', 'Announcements &amp; notices', s=>s.caps.notices],
-  ['requests', 'Role requests', s=>s.caps.v6],
-  ['groups', 'Groups &amp; approvals', s=>s.caps.v5],
+  ['approvals', 'Approvals', s=>s.caps.v5 || s.caps.v6], // role requests, and groups or staff timetables waiting
   ['documents', 'Official PDFs', s=>s.caps.v5],
   ['students', 'Students'],
   ['staffmgmt', 'Staff &amp; lecturers', s=>s.caps.campuses],
@@ -31,14 +32,14 @@ const ADMIN_TABS = [
 export function renderAdmin(){
   const wrap=document.createElement('div');
   const tabs = ADMIN_TABS.filter(([,, show])=>!show || show(state));
-  if(!tabs.some(([id])=>id===state.adminTab)) state.adminTab = 'faculties';
+  if(!tabs.some(([id])=>id===state.adminTab)) state.adminTab = 'overview';
   const switcher = (isSuperAdmin() && state.caps.campuses)
     ? `<label class="campusswitch">Campus <select id="adminCampusSel">${state.campuses.map(c=>`<option value="${esc(c.id)}" ${c.id===state.campusId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`
     : '';
   wrap.innerHTML = `${staffHeader(switcher)}
   ${state.caps.campuses ? '' : `<div class="infobox">Campuses, lecturers and announcements switch on once <code>supabase/migrations/001_campuses_and_roles.sql</code> and <code>002_announcements_and_notices.sql</code> have been run in the Supabase SQL editor.</div>`}
   <div class="admintabs">
-    ${tabs.map(([id,label])=>`<button data-t="${id}" class="${state.adminTab===id?'active':''}">${label}${id==='requests' && state.pendingRequests ? ` <span class="tabcount">${state.pendingRequests}</span>` : ''}</button>`).join('')}
+    ${tabs.map(([id,label])=>`<button data-t="${id}" class="${state.adminTab===id?'active':''}">${label}${id==='approvals' && pendingApprovals() ? ` <span class="tabcount">${pendingApprovals()}</span>` : ''}</button>`).join('')}
   </div>
   <div id="adminBody"></div>`;
 
@@ -48,13 +49,16 @@ export function renderAdmin(){
     const cs = document.getElementById('adminCampusSel');
     if(cs) cs.onchange = async e=>{ await ensureCampus(e.target.value); render(); };
     const body = document.getElementById('adminBody');
-    if(state.adminTab==='faculties') body.appendChild(renderAdminFaculties());
+    if(state.adminTab==='overview') body.appendChild(renderAdminOverview());
+    else if(state.adminTab==='faculties') body.appendChild(renderAdminFaculties());
     else if(state.adminTab==='modules') body.appendChild(renderAdminEntries('modules'));
     else if(state.adminTab==='exams') body.appendChild(renderAdminEntries('exams'));
     else if(state.adminTab==='aiimport') body.appendChild(renderAiImport());
     else if(state.adminTab==='notices') body.appendChild(renderAdminNotices());
-    else if(state.adminTab==='requests') body.appendChild(await renderAdminRequests());
-    else if(state.adminTab==='groups') body.appendChild(renderAdminApprovals());
+    else if(state.adminTab==='approvals'){
+      if(state.caps.v6) body.appendChild(await renderAdminRequests());
+      if(state.caps.v5) body.appendChild(renderAdminApprovals());
+    }
     else if(state.adminTab==='documents') body.appendChild(renderAdminDocuments());
     else if(state.adminTab==='students'){ await loadStudentsList(); body.appendChild(renderAdminStudents()); }
     else if(state.adminTab==='staffmgmt') body.appendChild(await renderAdminStaff());

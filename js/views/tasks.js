@@ -13,8 +13,8 @@ export const todayIso = ()=>isoOf(new Date());
 export async function saveTasks(student, next){
   student.tasks = next;
   student.updated_at = new Date().toISOString();
-  await saveStudent(student);
   render();
+  await saveStudent(student);
 }
 /** Tick or untick a task. Used by the task list, the Today card and the Agenda. */
 export function toggleTask(student, id, done){

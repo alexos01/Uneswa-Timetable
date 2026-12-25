@@ -56,7 +56,8 @@ test('the pages carry a content security policy that blocks inline script and ot
   for(const f of ['index.html', 'terms.html', 'privacy.html', 'cookies.html']){
     const html = readFileSync(f, 'utf8');
     const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] || '';
-    assert.ok(/script-src 'self' https:\/\/cdnjs\.cloudflare\.com;/.test(csp) && !/script-src[^;]*unsafe-inline/.test(csp), f);
+    assert.ok(/script-src 'self';/.test(csp) && !/script-src[^;]*unsafe-inline/.test(csp), f);
+    assert.match(csp, /connect-src 'self' https:\/\/\*\.supabase\.co wss:\/\/\*\.supabase\.co https:\/\/api\.anthropic\.com;/, f + ': only the app, Supabase and Anthropic');
     assert.ok(/object-src 'none'/.test(csp) && /base-uri 'self'/.test(csp) && /form-action 'self'/.test(csp), f);
     assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(html), f + ' has an inline script');
   }

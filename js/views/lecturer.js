@@ -17,26 +17,50 @@ export async function loadLecturerCodes(){
   return [...new Set((data||[]).map(r=>r.code))].sort();
 }
 
-export function renderLecturer(){
+/** The space lecturers and class reps share: notices, their sessions, their teaching week and groups.
+    A class rep also announces to the courses their modules are taught on (`extraLeft`, `extraRight`). */
+export function renderTeachingSpace({ bodyId = 'lecBody', noticesTitle = 'Your upcoming notices', extraLeft = ()=>[], extraRight = ()=>[] } = {}){
   const wrap = document.createElement('div');
-  wrap.innerHTML = staffHeader() + `<div id="lecBody"><div class="muted">Loading your modules…</div></div>`;
+  wrap.innerHTML = staffHeader() + `<div id="${bodyId}"><div class="muted">Loading your modules…</div></div>`;
   setTimeout(async ()=>{
     document.getElementById('signOutBtn').onclick = signOut;
     const codes = await loadLecturerCodes();
-    const body = document.getElementById('lecBody');
+    const body = document.getElementById(bodyId);
     if(!body) return;
     body.innerHTML = '';
     const grid = document.createElement('div'); grid.className = 'grid2';
     const left = document.createElement('div');
+    left.appendChild(renderTeachingWeek(codes));
     left.appendChild(renderNoticeForm(codes, { onPosted: ()=>render() }));
-    left.appendChild(renderNoticeList(codes, { title:'Your upcoming notices', canDelete:true, onChange: ()=>render() }));
+    extraLeft(codes).forEach(c=>left.appendChild(c));
     const right = document.createElement('div');
+    right.appendChild(renderNoticeList(codes, { title:noticesTitle, canDelete:true, onChange: ()=>render() }));
+    extraRight(codes).forEach(c=>right.appendChild(c));
     right.appendChild(renderSessionsEditor(codes));
     right.appendChild(renderMyGroups());
     grid.append(left, right);
     body.appendChild(grid);
   },0);
   return wrap;
+}
+
+export const renderLecturer = ()=>renderTeachingSpace();
+
+/** The week at a glance for the staff member's modules: each day's sessions, today marked. */
+export function teachingWeek(modules, codes, today = new Date()){
+  const mine = new Set(codes);
+  const todayName = WEEKDAYS[(today.getDay() + 6) % 7];
+  return WEEKDAYS.map(day=>({ day, today:day === todayName,
+    sessions:sortSessions(modules.filter(m=>mine.has(m.code) && m.day === day)) })).filter(d=>d.sessions.length);
+}
+export function renderTeachingWeek(codes){
+  const card = document.createElement('div'); card.className = 'card'; card.id = 'teachingWeek';
+  const days = teachingWeek(state.modules, codes);
+  card.innerHTML = `<h2><span class="htitle">Your teaching week</span></h2>` + (days.length
+    ? days.map(d=>`<div class="teachday${d.today ? ' today' : ''}"><div class="tdtitle">${esc(d.day)}${d.today ? ' <span class="tag">Today</span>' : ''}</div>
+        ${d.sessions.map(m=>`<div class="row" style="justify-content:space-between;margin:3px 0;"><span><b>${esc(m.code)}</b> · ${esc(m.start_time)}–${esc(m.end_time)}</span><span class="muted">${esc(m.venue || '')}${m.programme_id ? ` · ${esc(progName(m.programme_id))}` : ''}</span></div>`).join('')}</div>`).join('')
+    : `<div class="empty-state">${codes.length ? 'None of your modules has a session on the timetable yet.' : 'No modules are assigned to you yet. Ask your campus admin.'}</div>`);
+  return card;
 }
 
 export function renderSessionsEditor(codes){

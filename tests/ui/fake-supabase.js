@@ -263,11 +263,16 @@
       if(!rpcs[name]) return { data:null, error:{ code:'PGRST202', message:`Could not find the function public.${name}` } };
       return rpcs[name](args, { tables, users, uid: session && session.user.id });
     },
-    channel(){
+    channel(name){
       const ch = {
-        on(type, filter, cb){ listeners.push({ table: filter.table, event: filter.event, cb }); return ch; },
+        on(type, filter, cb){
+          if(type === 'broadcast') (window.__FAKE_BROADCASTS__ ||= []).push({ name, event:filter.event, cb });
+          else listeners.push({ table: filter.table, event: filter.event, cb });
+          return ch;
+        },
         subscribe(){ return ch; },
         unsubscribe(){},
+        async send(msg){ window.__FAKE_LOG__.push({ broadcast:name, event:msg.event, payload:msg.payload }); return 'ok'; },
       };
       return ch;
     },
@@ -312,7 +317,7 @@
       async resend({ email }){ window.__FAKE_LOG__.push({ resend:email }); return { data:{}, error:null }; },
       async resetPasswordForEmail(email){ window.__FAKE_LOG__.push({ reset:email }); return { data:{}, error:null }; },
       async updateUser({ data, password }){ window.__FAKE_LOG__.push({ updateUser:{ data, password } }); if(session && data) session.user.user_metadata = { ...(session.user.user_metadata || {}), ...data }; return { data:{ user:session?.user }, error:null }; },
-      async signOut(){ setSession(null); return { error:null }; },
+      async signOut(opts){ window.__FAKE_LOG__.push({ signOut:opts?.scope || 'local' }); setSession(null); return { error:null }; },
       onAuthStateChange(cb){ authListeners.push(cb); return { data:{ subscription:{ unsubscribe(){} } } }; },
     },
   };
