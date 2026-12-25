@@ -89,8 +89,23 @@ test('timetable exports as a PDF', async ()=>{
   await page.locator('#modList .modrow', { hasText:'CSC211' }).locator('input').check();
   await page.click('[data-page=home]');
   await page.waitForSelector('#exportPdfBtn');
-  const [download] = await Promise.all([ page.waitForEvent('download'), page.click('#exportPdfBtn') ]);
+  await page.click('#exportPdfBtn');
+  await page.waitForSelector('dialog#pdfPicker[open]');
+  assert.equal(await page.locator('#pdfPicker .pdfdesign').count(), 5, 'five designs to choose from');
+  const [download] = await Promise.all([ page.waitForEvent('download'), page.click('#pdfGo') ]);
   assert.match(download.suggestedFilename(), /Test-Student-timetable\.pdf/);
+  assert.equal((await readFile(await download.path())).subarray(0, 5).toString(), '%PDF-');
+  // Every other design makes a real PDF too, and the choice is remembered for next time.
+  for(const id of ['print', 'night', 'list', 'large']){
+    await page.click('#exportPdfBtn');
+    await page.click(`#pdfPicker [data-design="${id}"]`);
+    const [file] = await Promise.all([ page.waitForEvent('download'), page.click('#pdfGo') ]);
+    assert.equal(file.suggestedFilename(), `Test-Student-timetable-${id}.pdf`);
+    assert.equal((await readFile(await file.path())).subarray(0, 5).toString(), '%PDF-');
+  }
+  await page.click('#exportPdfBtn');
+  assert.equal(await page.locator('#pdfPicker input[value="large"]').isChecked(), true, 'the last design is picked next time');
+  await page.keyboard.press('Escape');
   assert.deepEqual(errors, []);
 });
 
@@ -159,7 +174,8 @@ test('the official timetable for a course and year downloads as PDF and CSV', as
   await page.selectOption('#facSel', ids.FAC_SCI);
   await page.selectOption('#progSel', ids.BSC_CS);
   await page.selectOption('#yearSel', '1');
-  const [pdf] = await Promise.all([ page.waitForEvent('download'), page.click('#coursePdfBtn') ]);
+  await page.click('#coursePdfBtn');
+  const [pdf] = await Promise.all([ page.waitForEvent('download'), page.click('#pdfGo') ]);
   assert.equal(pdf.suggestedFilename(), 'B.Sc.-Computer-Science-year-1-timetable.pdf');
   assert.equal((await readFile(await pdf.path())).subarray(0, 5).toString(), '%PDF-');
   const [csv] = await Promise.all([ page.waitForEvent('download'), page.click('#courseCsvBtn') ]);

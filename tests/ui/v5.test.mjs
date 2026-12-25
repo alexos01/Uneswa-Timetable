@@ -117,8 +117,8 @@ test('campus admin approves a waiting group and rejects nothing else', async ()=
 test('campus admin uploads and deletes an official PDF', async ()=>{
   const { page, errors } = await openApp(browser, server.url, v5Seed());
   await staffSignIn(page, 'kadmin@test.local');
-  await page.click('[data-t="documents"]');
-  await page.waitForSelector('#docUpload');
+  await page.click('[data-t="settings"]'); // official PDFs live in Settings, with the rest
+  await page.waitForSelector('#adminSettings #docUpload');
   await page.click('#docUpload');
   assert.match(await page.textContent('#toast'), /Choose a PDF/);
   await page.setInputFiles('#docFile', { name:'rooms.pdf', mimeType:'application/pdf', buffer:Buffer.from('%PDF-1.4') });

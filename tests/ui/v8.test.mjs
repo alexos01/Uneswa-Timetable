@@ -12,12 +12,20 @@ const logs = page=>page.evaluate(()=>window.__FAKE_LOG__);
 const staffSignIn = async (page, email)=>{ await page.fill('#gateId', email); await page.fill('#gatePass', 'secret'); await page.click('#gateGo'); await page.waitForSelector('#signOutBtn'); };
 const student = ()=>({ id:'202100123', name:'Test Student', campus_id:'kwaluseni', module_ids:['k1'], semester_version:1, history:[], updated_at:'2026-09-17T07:43:19Z', study_plan:[], tasks:[] });
 
-test('admin, campus admin and lecturer all have Settings: appearance, account, password', async ()=>{
+test('admin, campus admin and lecturer all have Settings: appearance, account, password (admins in one Settings tab)', async ()=>{
   for(const email of ['admin@test.local', 'kadmin@test.local', 'lect@test.local']){
+    const admin = email !== 'lect@test.local';
     const { page, errors } = await openApp(browser, server.url, v7Seed(), { localStorage:{ uneswa_terms:'1' } });
     await staffSignIn(page, email);
-    await page.click('#staffSettingsBtn'); await page.waitForSelector('dialog#staffSettings[open]');
-    assert.match(await page.textContent('#staffSettings'), new RegExp(email.replace('.', '\\.')));
+    await page.click('#staffSettingsBtn');
+    const box = admin ? '#adminAccount' : '#staffSettings';
+    await page.waitForSelector(admin ? '#adminSettings #adminAccount' : 'dialog#staffSettings[open]');
+    if(admin){
+      assert.equal(await page.getAttribute('.admintabs button.active', 'data-t'), 'settings', 'the Settings button opens the Settings tab');
+      assert.equal(await page.locator('dialog#staffSettings').count(), 0, 'no second settings window for admins');
+      assert.match(await page.textContent('#adminSettings'), /Your account[\s\S]*Semester[\s\S]*/);
+    }
+    assert.match(await page.textContent(box), new RegExp(email.replace('.', '\\.')));
     await page.selectOption('#ssTheme', 'dark');
     assert.equal(await attr(page, 'data-theme'), 'dark', email);
     await page.selectOption('#ssBrand', 'uneswa');
@@ -28,8 +36,10 @@ test('admin, campus admin and lecturer all have Settings: appearance, account, p
     assert.match(await page.textContent('#toast'), /at least 8/);
     await page.fill('#ssPass', 'a-longer-secret'); await page.click('#ssSetPass');
     await page.waitForFunction(()=>window.__FAKE_LOG__.some(l=>l.updateUser?.password === 'a-longer-secret'));
-    await page.keyboard.press('Escape');
-    await page.waitForSelector('dialog#staffSettings', { state:'detached' });
+    if(!admin){
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('dialog#staffSettings', { state:'detached' });
+    }
     assert.deepEqual(errors, []);
   }
 });

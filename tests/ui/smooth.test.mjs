@@ -36,9 +36,19 @@ test('ticking a module shows at once, keeps the scroll, and two quick ticks are 
   assert.ok(before > 0, 'the page is scrolled down');
   const unticked = page.locator('#modList .modrow input:not(:checked)');
   const first = await unticked.first().getAttribute('data-ids');
+  // Watch for any moment the picker resets (the "restart" students saw) and mark the page so a rebuild shows.
+  await page.evaluate(()=>{
+    window.__resets = 0;
+    document.getElementById('modList').__same = true;
+    new MutationObserver(()=>{ const f = document.getElementById('facSel'); if(!f || !f.value) window.__resets++; }).observe(document.getElementById('main'), { childList:true, subtree:true, attributes:true });
+  });
   await page.evaluate(ids=>document.querySelector(`#modList input[data-ids="${ids}"]`).click(), first); // a tap, no scrolling by the test
   await page.waitForFunction(ids=>document.querySelector(`#modList input[data-ids="${ids}"]`)?.checked, first);
   assert.ok(Math.abs(await page.evaluate(()=>window.scrollY) - before) < 40, 'the page did not jump back to the top');
+  await page.waitForFunction(()=>/CSC/.test(document.getElementById('myCourses')?.textContent || ''));
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(()=>document.getElementById('modList').__same), true, 'the module list was not rebuilt');
+  assert.equal(await page.evaluate(()=>window.__resets), 0, 'the faculty and course pickers never went blank');
   const second = await page.locator('#modList .modrow input:not(:checked)').first().getAttribute('data-ids');
   await page.locator(`#modList input[data-ids="${second}"]`).check();
   await page.waitForFunction(([a, b])=>{
