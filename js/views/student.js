@@ -397,6 +397,7 @@ function modulesPage(student){
   page.appendChild(grid2);
 
   setTimeout(()=>{
+    if(!page.isConnected) return; // already replaced, e.g. the student was signed out meanwhile
     const facSel = document.getElementById('facSel');
     const progSel = document.getElementById('progSel');
     const yearSel = document.getElementById('yearSel');
@@ -505,9 +506,10 @@ export async function toggleModuleGroup(student, ids, checked){
   }
   student.semester_version = state.meta.semester_version;
   student.updated_at = new Date().toISOString();
-  await saveStudent(student);
-  document.dispatchEvent(new CustomEvent('timetable:changed'));
+  // Show the change at once and save behind it: the page stays where it is.
   render();
+  document.dispatchEvent(new CustomEvent('timetable:changed'));
+  await saveStudent(student);
 }
 
 /** The student's classes and exams as an .ics file for their phone or Google calendar. */

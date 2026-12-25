@@ -19,9 +19,11 @@
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "^8.5.2",
+    "esbuild": "^0.28.2",
     "playwright-core": "^1.63.0"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@capacitor/android": "^8.5.2",
     "@capacitor/app": "^8.1.1",
     "@capacitor/core": "^8.5.2",

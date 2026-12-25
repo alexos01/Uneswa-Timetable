@@ -8,7 +8,7 @@
    Add any new file under js/, css/, vendor/, icons/ or img/ to APP_FILES:
    tests/unit/sw.test.mjs fails until you do. Campus photos (campus/) are not in the
    list: each is kept the first time a student opens directions to that place. */
-const CACHE = 'uneswa-app-v8';
+const CACHE = 'uneswa-app-v9';
 const FONT_CACHE = 'uneswa-fonts-v1';
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -103,6 +103,7 @@ const APP_FILES = [
   'js/views/week-view.js',
   'js/views/student.js',
   'js/views/study.js',
+  'vendor/anthropic-sdk.mjs',
   'vendor/capacitor-core.js',
   'vendor/jspdf.plugin.autotable.min.js',
   'vendor/jspdf.umd.min.js',

@@ -11,7 +11,7 @@ export const state = {
   pickLevel:'', pickFaculty:'', pickProgramme:'', pickYear:'', pickSubject:'', searchQuery:'', searchAllCourses:false,
   notif:{enabled:false, minutesBefore:10},
   tab:'student', adminTab:'faculties',
-  aiImportFaculty:'', aiImportProgramme:'', aiImportKind:'modules', aiPages:[], aiPending:[], aiStatus:'', aiDebugRaw:[], aiPasteText:'',
+  aiImportFaculty:'', aiImportProgramme:'', ai:null,
   studentSearch:'', editingStudentId:null, students:[]
 };
 
