@@ -593,3 +593,12 @@ dialog.sheet.pdfpicker{width:min(620px,calc(100vw - 24px));}
 .pdfbody{padding:14px 18px 18px;}
 #adminAccount .sheetsec{padding:12px 0;}
 #adminAccount .sheetsec:last-child{border-bottom:0;padding-bottom:0;}
+/* Marking schemes */
+.schemegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:0 10px;}
+.schemetotal{font-weight:600;}
+.schemetotal.ok{color:var(--forest);}
+.howcount{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;}
+.howcount summary{cursor:pointer;font-weight:700;}
+.schemerow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);}
+.tag.locked{white-space:normal;text-align:right;}
+.scaletbl input{width:100%;min-width:60px;}

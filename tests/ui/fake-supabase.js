@@ -123,6 +123,19 @@
   const listeners = [];
   const authListeners = [];
   let session = null;
+  // Like migration 008's trigger: stamp who set a marking scheme, and stop a class rep overruling a lecturer or admin.
+  const RANKS = { class_rep:1, lecturer:2, campus_admin:3, super_admin:3 };
+  const stamp = ()=>{ const me = (tables.staff||[]).find(x=>x.user_id===session?.user?.id) || {}; return { role:me.role || null, name:me.display_name || me.email || null }; };
+  const GRADING_TABLES = {
+    module_grading(p, rows, keys){
+      const { role, name } = stamp();
+      const old = rows.find(r=>keys.every(k=>String(r[k])===String(p[k])));
+      if(old && (RANKS[role]||0) < Math.min(2, RANKS[old.set_by_role]||0)) return { code:'42501', message:'This scheme was set by a lecturer or admin. Ask them to change it.' };
+      Object.assign(p, { set_by_role:role, set_by_name:name, updated_at:new Date().toISOString() });
+      window.__FAKE_LOG__.push({ grading:'module_grading', role, code:p.code });
+    },
+    grading_scales(p){ const { name } = stamp(); Object.assign(p, { updated_by_name:name, updated_at:new Date().toISOString() }); },
+  };
   window.__FAKE_LOG__ = [];
 
   function uuid(){ return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, ()=>(Math.random()*16|0).toString(16)); }
@@ -180,8 +193,9 @@
       if(this.op==='insert' || this.op==='upsert'){
         const written = [];
         for(const p of this.payload){
-          const key = this.onConflict;
-          const existing = this.op==='upsert' && p[key]!=null ? rows.find(r=>String(r[key])===String(p[key])) : null;
+          const keys = (this.onConflict || 'id').split(',').map(k=>k.trim());
+          if(GRADING_TABLES[this.table]){ const err = GRADING_TABLES[this.table](p, rows, keys); if(err) return { data:null, error:err }; }
+          const existing = this.op==='upsert' && keys.every(k=>p[k]!=null) ? rows.find(r=>keys.every(k=>String(r[k])===String(p[k]))) : null;
           if(existing){ Object.assign(existing, clone(p)); written.push(existing); emit(this.table,'UPDATE',existing); }
           else { const row = Object.assign({ id: uuid() }, (seed.defaults||{})[this.table]||{}, clone(p)); if(row.created_at===undefined) row.created_at = new Date().toISOString(); rows.push(row); written.push(row); emit(this.table,'INSERT',row); }
         }

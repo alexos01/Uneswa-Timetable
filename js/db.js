@@ -28,6 +28,7 @@ export async function detectCapabilities(){
     state.caps.v5 = !v.error && v.data >= 5; // levels, groups, study plan, official PDFs (migration 005)
     state.caps.v6 = !v.error && v.data >= 6; // one login, role requests (migration 006)
     state.caps.v7 = !v.error && v.data >= 7; // grades, focus, Moodle, rotating weeks (migration 007)
+    state.caps.v8 = !v.error && v.data >= 8; // official marking schemes and GPA scale (migration 008)
   }
   return state.caps;
 }
@@ -131,7 +132,20 @@ export async function loadAll(){
     if(d.error && isNetworkError(d.error)) throw d.error;
     state.documents = d.data || [];
   } else state.documents = [];
+  await loadGrading();
   state.loadedAt = new Date().toISOString();
+}
+
+/** The campus GPA scale and the modules' official marking schemes (migration 008). */
+export async function loadGrading(){
+  if(!state.caps.v8){ state.gradingScale = null; state.moduleGrading = []; return; }
+  const [g, m] = await Promise.all([
+    sb.from('grading_scales').select('*').eq('campus_id', state.campusId).maybeSingle(),
+    sb.from('module_grading').select('*').eq('campus_id', state.campusId),
+  ]);
+  if((g.error && isNetworkError(g.error)) || (m.error && isNetworkError(m.error))) throw (g.error || m.error);
+  state.gradingScale = g.data || null;
+  state.moduleGrading = m.data || [];
 }
 
 /** Switches the loaded campus (reloads data only if it changed). */
@@ -158,6 +172,7 @@ export function subscribeRealtime(){
   if(state.caps.campuses) tables.push('campus_settings');
   if(state.caps.notices) tables.push('announcements','class_notices');
   if(state.caps.v5) tables.push('official_documents');
+  if(state.caps.v8) tables.push('grading_scales', 'module_grading');
   for(const table of tables){
     ch.on('postgres_changes', {event:'*', schema:'public', table}, ()=>scheduleRefresh());
   }
