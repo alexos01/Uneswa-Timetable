@@ -1,5 +1,7 @@
 import { esc } from '../util.js';
 import { state } from '../state.js';
+import { LIVE_MAP_URL } from './directions.js';
+import { PLACES } from '../lib/campus.js';
 
 /* The welcome page shown before anyone has signed in: a photo header with the sign-in
    form beside it, what the app does, who it is for, and common questions.
@@ -22,6 +24,7 @@ const ICONS = {
   bell:'<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/>',
   offline:'<path d="M12 4v10m0 0-4-4m4 4 4-4M5 18h14"/>',
   plan:'<path d="M4 6h16M4 12h10M4 18h6M17 14l3 3-3 3"/>',
+  pin:'<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
 };
 const FEATURES = [
   ['calendar', 'Day, week, month and agenda', 'See your classes the way you plan your life. Every subject gets its own colour.'],
@@ -30,6 +33,7 @@ const FEATURES = [
   ['plan', 'Study plan you can drag', 'Block out revision time, stretch it, move it and add notes.'],
   ['bell', 'Reminders and alerts', 'Get a nudge before class, and a message when a class is late, cancelled or moved.'],
   ['offline', 'Works without data', 'Install it on your phone. Your timetable opens even with no connection.'],
+  ['pin', 'Find your class', 'Tap Find it beside a venue for photos and steps from the main gate. Kwaluseni campus.'],
 ];
 const AUDIENCE = [
   ['undergraduate', 'Undergraduate', 'Degrees across every faculty, with your year and subjects filtered for you.'],
@@ -57,8 +61,14 @@ export function renderLanding(gate){
         <span class="eyebrow">For University of Eswatini students</span>
         <div class="herotitle" role="heading" aria-level="2">Your classes, exams and study time in one place</div>
         <p>Pick your course, tick your modules and your week builds itself. Add your tasks, plan your revision and get reminded before class. It works on every campus: ${esc(campuses)}.</p>
-        <p><a class="btn small secondary heroalt" href="#how">See how it works</a></p>
+        <p><a class="btn small secondary heroalt" href="#how">See how it works</a> <a class="btn small secondary heroalt" href="#findplace">Find a building</a></p>
       </div><div class="herogate" id="herogate"></div></div></section>
+    <section class="lsection lfind" id="findplace"><div><h2>Lost on campus?</h2>
+        <p>Photos and step-by-step directions from the main gate to ${PLACES.length} places on the Kwaluseni campus, from the MPH and SLT to the Library and Commerce. No sign-in needed.</p>
+        <div class="row"><button type="button" class="btn" data-campusguide>Find a building</button>
+          <a class="btn secondary" href="${LIVE_MAP_URL}" target="_blank" rel="noopener">Live map with GPS ↗</a></div>
+        <p class="muted">Directions and photos: <a href="https://github.com/Vehzaaa/uneswa-nav" target="_blank" rel="noopener">uneswa-nav</a> by Vezokuhle Simelane</p></div>
+      <div class="lfindpics" aria-hidden="true">${['mph_4', 'slt_5', 'library_11'].map(n=>photo(`campus/photos/${n}.webp`, 'lfindimg')).join('')}</div></section>
     <section class="lsection" id="features"><h2>What you get</h2>
       <div class="featuregrid">${FEATURES.map(([i, t, d])=>`<div class="feature"><span class="ficon">${icon(i)}</span><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div></section>
     <section class="lsection" id="who"><h2>For every kind of student</h2>
