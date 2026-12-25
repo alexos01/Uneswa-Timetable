@@ -95,3 +95,16 @@ test('a classroom number such as G.005 opens its building and says which room', 
   assert.match(await sheet.locator('.navsub').textContent(), /Room G005 is in this building · Timetable says “G005\/G006”/);
   assert.deepEqual(errors, []);
 });
+
+test('anyone can find a building from the welcome page without signing in', async ()=>{
+  const { page, errors } = await openApp(browser, server.url, legacySeed(), { viewport:{ width:390, height:800 } });
+  await page.click('#findplace [data-campusguide]');
+  const sheet = page.locator('#navSheet');
+  await sheet.locator('#navSearch').fill('slt');
+  await sheet.locator('.navrow').first().click();
+  assert.equal(await sheet.locator('#navTitle').textContent(), 'SLT');
+  assert.ok(await sheet.locator('.navsteps button').count() > 3);
+  assert.equal(await page.locator('#findplace a[href="https://nav.inframap.online/"]').count(), 1);
+  assert.equal(await page.locator('#gateId').count(), 1, 'still signed out');
+  assert.deepEqual(errors, []);
+});

@@ -308,10 +308,10 @@ test('welcome page: photos (saved in the app, so they always show), sections and
   const { page, errors } = await openApp(browser, server.url, v5Seed());
   assert.match(await page.textContent('.herotitle'), /classes, exams and study time/);
   assert.equal(await page.locator('#herogate #gateForm').count(), 1, 'the sign-in form sits inside the header');
-  assert.deepEqual(await page.$$eval('.lsection h2', h=>h.map(x=>x.textContent)), ['What you get', 'For every kind of student', 'How it works', 'Questions']);
-  assert.equal(await page.locator('.featuregrid .feature').count(), 6);
+  assert.deepEqual(await page.$$eval('.lsection h2', h=>h.map(x=>x.textContent)), ['Lost on campus?', 'What you get', 'For every kind of student', 'How it works', 'Questions']);
+  assert.equal(await page.locator('.featuregrid .feature').count(), 7);
   const srcs = await page.$$eval('.landing img', i=>i.map(x=>x.src));
-  assert.ok(srcs.length >= 5 && srcs.every(s=>s.startsWith(server.url + 'img/uneswa/')), String(srcs));
+  assert.ok(srcs.length >= 5 && srcs.every(s=>s.startsWith(server.url + 'img/uneswa/') || s.startsWith(server.url + 'campus/photos/')), String(srcs));
   await page.waitForFunction(()=>[...document.querySelectorAll('.landing img')].every(i=>i.complete && i.naturalWidth > 600), null, { timeout:8000 });
   assert.equal(await page.locator('.landing img[hidden]').count(), 0, 'every photo loaded');
   assert.match(await page.textContent('#footer'), /Terms/);
