@@ -97,6 +97,13 @@ test('the service worker shows a pushed message as a notification', async ()=>{
   const { page, context, errors } = await openApp(browser, server.url, v3Seed(), { serviceWorkers:'allow' });
   await context.grantPermissions(['notifications'], { origin: server.url.replace(/\/$/, '') });
   await page.evaluate(()=>navigator.serviceWorker.ready);
+  // Record what the worker asks to show. Headless browsers (and Edge/Chrome on Windows,
+  // which hand notifications to the OS) do not list them in getNotifications().
+  const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  await worker.evaluate(()=>{
+    self.__shown = [];
+    self.registration.showNotification = async (title, opts={})=>{ self.__shown.push({ title, body:opts.body, tag:opts.tag }); };
+  });
   const cdp = await context.newCDPSession(page);
   const registered = new Promise(resolve=>cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations })=>{
     const r = registrations.find(x=>!x.isDeleted); if(r) resolve(r.registrationId);
@@ -107,7 +114,7 @@ test('the service worker shows a pushed message as a notification', async ()=>{
     origin: server.url.replace(/\/$/, ''), registrationId,
     data: JSON.stringify({ title:'CSC111 today 08:00: cancelled', body:'MPH', tag:'notice-x' }),
   });
-  const list = ()=>page.evaluate(async ()=>(await (await navigator.serviceWorker.ready).getNotifications()).map(n=>({ title:n.title, body:n.body, tag:n.tag })));
+  const list = ()=>worker.evaluate(()=>self.__shown);
   let shown = [];
   for(let i=0; i<50 && !shown.length; i++){ shown = await list(); if(!shown.length) await page.waitForTimeout(100); }
   assert.deepEqual(shown, [{ title:'CSC111 today 08:00: cancelled', body:'MPH', tag:'notice-x' }]);
