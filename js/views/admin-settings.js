@@ -89,8 +89,9 @@ export function renderAdminSettings(){
   q('#startSemBtn').onclick = async ()=>{
     const label = q('#newSemInput').value.trim();
     if(!label){ toast('Enter a semester label first'); return; }
+    if(state.meta.semester_version == null){ toast('The current semester has not loaded. Check your connection and reload.'); return; }
     if(!confirm("This resets every registered student's module selection. Continue?")) return;
-    try{ await updateSemester({ semester:label, semester_version:(state.meta.semester_version||1)+1 }); }
+    try{ await updateSemester({ semester:label, semester_version:state.meta.semester_version+1 }); }
     catch(err){ toast('Could not start the semester: '+err.message); return; }
     if(q('#alsoClearTimetable').checked){
       await scoped(sb.from('modules').delete().neq('id','00000000-0000-0000-0000-000000000000'));

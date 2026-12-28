@@ -1,7 +1,7 @@
 import { sb, campusName, isSuperAdmin } from '../db.js';
 import { render } from '../render.js';
 import { state } from '../state.js';
-import { esc, toast } from '../util.js';
+import { afterInsert, esc, toast } from '../util.js';
 
 export const ROLE_LABEL = { super_admin:'Super admin', campus_admin:'Campus admin', lecturer:'Lecturer', class_rep:'Class rep' };
 const ASSIGNABLE = ['lecturer', 'class_rep']; // roles that get module codes
@@ -47,7 +47,7 @@ export async function renderAdminStaff(){
     }).join('') || `<tr><td colspan="4" class="muted" style="padding:14px;">No staff on this campus yet.</td></tr>`}</tbody></table></div>
     <datalist id="codeList">${codes.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`;
 
-  setTimeout(()=>{
+  afterInsert(()=>{
     card.querySelector('#grBtn').onclick = async ()=>{
       const email = card.querySelector('#grEmail').value.trim();
       const role = card.querySelector('#grRole').value;
@@ -84,6 +84,6 @@ export async function renderAdminStaff(){
         toast('Staff role removed'); render();
       };
     });
-  },0);
+  });
   return card;
 }

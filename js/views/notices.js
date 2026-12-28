@@ -1,6 +1,6 @@
 import { sb } from '../db.js';
 import { progName, state } from '../state.js';
-import { esc, toast } from '../util.js';
+import { afterInsert, esc, toast } from '../util.js';
 import { DELAY_CHOICES, NOTICE_KINDS, coursesForCode, describeNotice, localIsoDate, noticesFor, upcomingNotices } from '../lib/notices.js';
 import { WEEKDAYS } from '../lib/modules.js';
 
@@ -33,7 +33,7 @@ export function renderNoticeForm(codes, { onPosted } = {}){
     <div class="field"><label for="ntTitle">Title (optional)</label><input id="ntTitle" maxlength="140" placeholder="e.g. Test 1: chapters 1–3"></div>
     <div class="field"><label for="ntDetails">Details (optional)</label><textarea id="ntDetails" maxlength="2000" style="min-height:70px;font-family:inherit;font-size:14px;"></textarea></div>
     <button class="btn terracotta" id="ntPost" ${codes.length?'':'disabled'}>Post notice</button>`;
-  setTimeout(()=>{
+  afterInsert(()=>{
     const q = id=>card.querySelector(id);
     const course = ()=>q('#ntCourse')?.value || '';
     // The courses the chosen module runs on: a test can be on one course only, in its own venue.
@@ -75,7 +75,7 @@ export function renderNoticeForm(codes, { onPosted } = {}){
       toast(`Notice posted for ${row.code}${row.programme_id ? ' on '+progName(row.programme_id) : ''}`);
       onPosted && onPosted(data);
     };
-  },0);
+  });
   return card;
 }
 

@@ -3,7 +3,7 @@ import { settingsButtonHtml } from './staff-settings.js';
 import { sb, loadStaff, isAdmin, isLecturer, isClassRep, ensureCampus, campusName } from '../db.js';
 import { render, setTab } from '../render.js';
 import { state } from '../state.js';
-import { esc, toast } from '../util.js';
+import { afterInsert, esc, toast } from '../util.js';
 import { renderAdmin } from './admin.js';
 import { loadRequestCount } from './admin-requests.js';
 import { signOutStudent } from './student-session.js';
@@ -49,10 +49,10 @@ function renderWrongTab(){
     <p>Your tools are under the <b>${esc(TAB_LABEL[tab])}</b> tab.</p>
     <div class="row"><button class="btn" id="goHomeTab">Open ${esc(TAB_LABEL[tab])}</button><button class="btn secondary" id="signOutBtn">Sign out</button></div>
   </div>`;
-  setTimeout(()=>{
+  afterInsert(()=>{
     document.getElementById('goHomeTab').onclick = ()=>setTab(tab);
     document.getElementById('signOutBtn').onclick = signOut;
-  },0);
+  });
   return wrap;
 }
 
@@ -80,7 +80,7 @@ function renderSignIn(title){
       <div class="muted" style="margin-top:10px;">Lecturers, class reps and campus admins: create an account, then ask your campus admin to give it a role.</div>`
       : `<div class="muted" style="margin-top:10px;">Create this login once in your Supabase dashboard under Authentication → Users.</div>`}
   </div>`;
-  setTimeout(()=>{
+  afterInsert(()=>{
     const creds = ()=>({ email: document.getElementById('adminEmail').value.trim(), password: document.getElementById('adminPass').value });
     document.getElementById('adminGoBtn').onclick = async ()=>{
       const { email, password } = creds();
@@ -108,7 +108,7 @@ function renderSignIn(title){
       toast('Account created');
       await afterSignIn(data.session);
     };
-  },0);
+  });
   return wrap;
 }
 
@@ -137,10 +137,10 @@ function renderNoRole(){
     <p class="muted">Ask your campus admin to add this email under <b>Staff → Staff &amp; lecturers</b>. Then sign out and sign in again.</p>
     <div class="row"><button class="btn secondary" id="recheckBtn">Check again</button><button class="btn secondary" id="signOutBtn">Sign out</button></div>
   </div>`;
-  setTimeout(()=>{
+  afterInsert(()=>{
     document.getElementById('signOutBtn').onclick = signOut;
     document.getElementById('recheckBtn').onclick = ()=>afterSignIn(state.session);
-  },0);
+  });
   return wrap;
 }
 

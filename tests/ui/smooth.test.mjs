@@ -118,3 +118,12 @@ test('pop-up messages are readable in light and in dark mode', async ()=>{
     assert.ok(ratio >= 4.5, `${theme}: contrast ${ratio.toFixed(2)} is at least 4.5`);
   }
 });
+
+test('a choice made the moment a page appears is not lost, even when timers run late', async ()=>{
+  const lateTimers = ()=>{ const st = window.setTimeout; window.setTimeout = (f, ms, ...a)=>st(f, ms || 2000, ...a); }; // a busy phone
+  const { page, errors } = await open(seedFor(), { initScript:lateTimers });
+  await page.click('[data-page=modules]');
+  await page.selectOption('#facSel', ids.FAC_SCI);
+  assert.ok(await page.locator('#progSel option').count() > 1, 'the courses of that faculty are offered at once');
+  assert.deepEqual(errors, []);
+});

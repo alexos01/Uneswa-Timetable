@@ -8,7 +8,7 @@
 \set bsc    '''00000000-0000-0000-0000-0000000000a1'''
 \set bcom   '''00000000-0000-0000-0000-0000000000a2'''
 
-select public.t_expect('schema version is 4', null, $q$select 1 where public.app_schema_version() = 4$q$, 'rows:1');
+select public.t_expect('schema version is 4 or later', null, $q$select 1 where public.app_schema_version() >= 4$q$, 'rows:1');
 
 -- 1. Notices for one course. CSC111 runs on B.Sc. only; ACF111 on BCom only.
 select public.t_expect('lecturer posts a CSC111 test for B.Sc.', :lect, format($q$insert into public.class_notices (campus_id, code, kind, notice_date, venue, programme_id) values ('kwaluseni','CSC111','test','2026-10-23','MPH',%s)$q$, quote_literal(:bsc)), 'rows:1');

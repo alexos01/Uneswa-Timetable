@@ -243,6 +243,7 @@ async function send(card, words){
     a.log.push({ who:'you', text:words });
   }
   const turn = [...a.messages, { role:'user', content }];
+  a.ask = '';
   a.busy = true; a.status = 'Claude is reading the timetable…'; render();
   const started = Date.now();
   try{
@@ -257,10 +258,11 @@ async function send(card, words){
     a.log.push({ who:'claude', text:clean.summary, groups:byGroup(clean), unclear:[...clean.unclear, ...clean.skipped], done });
     a.status = '';
     toast(first ? `Added ${done.added} entries to the timetable. You can edit or undo them below.` : `Updated: ${done.added} added, ${done.removed} removed`);
+    a.busy = false; // before the redraw, so the Send button comes back enabled
     await refreshAndRender();
   }catch(e){
     console.error(e);
-    a.status = '';
+    a.busy = false; a.status = '';
     a.log.push({ who:'error', text:friendlyError(e) });
     render();
   }finally{ a.busy = false; }
@@ -348,7 +350,7 @@ export function renderAiImport(){
     <div id="aiLog" class="ailog">${logHtml()}</div>
     <div id="aiStatus" class="muted" style="margin:8px 0;font-weight:600;" role="status">${esc(a.status)}</div>
     <div class="row aiask">
-      <input id="aiAsk" placeholder="${started ? 'Ask for a change, e.g. "Friday afternoon was missed" or "CSC111 is in MPH"' : 'Anything Claude should know (optional)'}" style="flex:1;">
+      <input id="aiAsk" placeholder="${started ? 'Ask for a change, e.g. "Friday afternoon was missed" or "CSC111 is in MPH"' : 'Anything Claude should know (optional)'}" value="${esc(a.ask || '')}" style="flex:1;">
       <button class="btn terracotta" id="aiSend" ${a.busy ? 'disabled' : ''}>${started ? 'Send' : 'Read and add to timetable'}</button>
     </div>
     ${started ? '<div class="row" style="margin-top:6px;"><button class="btn small secondary" id="aiNew">Start a new import</button></div>' : ''}
@@ -374,9 +376,10 @@ export function renderAiImport(){
     try{ a.file = { name:f.name, data:await readFileBase64(f) }; render(); }catch(err){ toast(err.message); }
   });
   const go = ()=>{ const w = q('#aiAsk').value.trim(); send(card, w); };
+  q('#aiAsk').addEventListener('input', e=>{ a.ask = e.target.value; }); // kept when a background refresh redraws the page
   q('#aiSend').onclick = go;
   q('#aiAsk').addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); go(); } });
-  q('#aiNew')?.addEventListener('click', ()=>{ a.messages = []; a.log = []; a.file = null; a.draft = ''; saveLast(null); render(); });
+  q('#aiNew')?.addEventListener('click', ()=>{ a.messages = []; a.log = []; a.file = null; a.draft = ''; a.ask = ''; saveLast(null); render(); });
   q('#aiForget')?.addEventListener('click', ()=>{ saveLast(null); render(); });
   q('#aiUndo')?.addEventListener('click', async e=>{
     if(!confirm('Remove everything this import added to the timetable?')) return;

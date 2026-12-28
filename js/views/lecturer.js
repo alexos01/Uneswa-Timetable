@@ -1,7 +1,7 @@
 import { sb } from '../db.js';
 import { render } from '../render.js';
 import { state, progName } from '../state.js';
-import { esc, toast } from '../util.js';
+import { afterInsert, esc, toast } from '../util.js';
 import { WEEKDAYS, sortSessions } from '../lib/modules.js';
 import { renderNoticeForm, renderNoticeList } from './notices.js';
 import { renderMyGroups } from './groups.js';
@@ -23,7 +23,7 @@ export async function loadLecturerCodes(){
 export function renderTeachingSpace({ bodyId = 'lecBody', noticesTitle = 'Your upcoming notices', extraLeft = ()=>[], extraRight = ()=>[] } = {}){
   const wrap = document.createElement('div');
   wrap.innerHTML = staffHeader() + `<div id="${bodyId}"><div class="muted">Loading your modules…</div></div>`;
-  setTimeout(async ()=>{
+  afterInsert(async ()=>{
     document.getElementById('signOutBtn').onclick = signOut;
     const codes = await loadLecturerCodes();
     const body = document.getElementById(bodyId);
@@ -42,7 +42,7 @@ export function renderTeachingSpace({ bodyId = 'lecBody', noticesTitle = 'Your u
     right.appendChild(renderMyGroups());
     grid.append(left, right);
     body.appendChild(grid);
-  },0);
+  });
   return wrap;
 }
 
