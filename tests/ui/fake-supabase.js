@@ -137,6 +137,19 @@
       access(); tables.school_access = { enforced:args.p_enforced, proof_label:args.p_proof_label || access().proof_label };
       return { data:null, error:null };
     },
+    publish_timetable(args, ctx){ // migration 011
+      const plan = (ctx.tables.timetable_plans||[]).find(p=>p.id===args.p_plan), mods = ctx.tables.modules, cs = ctx.tables.campus_settings.find(c=>c.campus_id===plan.campus_id);
+      const gone = new Set(args.p_remove);
+      if([...gone, ...args.p_update.map(u=>u.id)].some(id=>!mods.some(m=>m.id===id))) return { data:null, error:{ code:'40001', message:'The timetable changed in the meantime. Check the changes again, then publish.' } };
+      ctx.tables.timetable_plans.push({ id:uuid(), campus_id:plan.campus_id, name:cs.semester+', until today', kind:'saved', rev:1, updated_at:new Date().toISOString(), data:{ rows:clone(mods.filter(m=>m.campus_id===plan.campus_id)) } });
+      ctx.tables.modules = mods.filter(m=>!gone.has(m.id));
+      for(const u of args.p_update) Object.assign(ctx.tables.modules.find(m=>m.id===u.id), clone(u));
+      for(const i of args.p_insert) ctx.tables.modules.push({ id:uuid(), campus_id:plan.campus_id, ...clone(i) });
+      if(args.p_semester) Object.assign(cs, { semester:args.p_semester, semester_version:cs.semester_version + 1 });
+      plan.published_at = new Date().toISOString();
+      emit('modules', 'UPDATE', {});
+      return { data:{ added:args.p_insert.length, changed:args.p_update.length, removed:gone.size }, error:null };
+    },
     request_role(args, ctx){
       if(!ctx.uid) return { data:null, error:{ code:'42501', message:'Sign in first' } };
       if((ctx.tables.staff||[]).some(x=>x.user_id===ctx.uid)) return { data:null, error:{ message:'This account already has a role' } };

@@ -12,6 +12,8 @@ const load = ()=>byCode ||= new Map(COURSE_ROWS.trim().split('\n').map(l=>{
 
 /** The Calendar's entry for a module, or null. "BIO101(A)" is a stream of BIO101. */
 export const courseInfo = code=>load().get(String(code || '').toUpperCase().replace(/\s+/g, '').replace(/\(.*\)$/, '')) || null;
+/** Every module code in the Calendar. */
+export const courseCodes = ()=>[...load().keys()];
 export const courseTitle = code=>courseInfo(code)?.title || '';
 export const calendarPage = info=>`${CALENDAR_URL}#page=${info.page}`;
 

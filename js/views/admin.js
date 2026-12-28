@@ -4,6 +4,7 @@ import { render } from '../render.js';
 import { programmesInFaculty, state } from '../state.js';
 import { afterInsert, esc, toast } from '../util.js';
 import { renderAdminEntries } from './admin-entries.js';
+import { renderAdminMake } from './admin-make.js';
 import { renderAdminSettings } from './admin-settings.js';
 import { loadStudentsList, renderAdminStudents } from './admin-students.js';
 import { renderAdminRegister } from './admin-register.js';
@@ -19,6 +20,7 @@ const ADMIN_TABS = [
   ['overview', 'Overview'],
   ['faculties', 'Faculties &amp; Courses'],
   ['modules', 'Class timetable'],
+  ['make', 'Make timetable', s=>s.caps.v11], // a new one from an earlier one
   ['exams', 'Exam timetable'],
   ['aiimport', 'AI Import'],
   ['notices', 'Announcements &amp; notices', s=>s.caps.notices],
@@ -51,6 +53,7 @@ export function renderAdmin(){
     if(state.adminTab==='overview') body.appendChild(renderAdminOverview());
     else if(state.adminTab==='faculties') body.appendChild(renderAdminFaculties());
     else if(state.adminTab==='modules') body.appendChild(renderAdminEntries('modules'));
+    else if(state.adminTab==='make') body.appendChild(await renderAdminMake());
     else if(state.adminTab==='exams') body.appendChild(renderAdminEntries('exams'));
     else if(state.adminTab==='aiimport') body.appendChild(renderAiImport());
     else if(state.adminTab==='notices') body.appendChild(renderAdminNotices());

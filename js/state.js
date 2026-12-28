@@ -4,7 +4,7 @@ import { publicModules } from './lib/levels.js';
 export const state = {
   faculties:[], programmes:[], modules:[], exams:[],
   meta:{semester:"Not set yet", updated_at:null, semester_version:null},
-  caps:{ campuses:false, notices:false, v3:false, v4:false, v5:false, v6:false, v7:false, v8:false, v9:false, v10:false }, campuses:[], campusId:'',
+  caps:{ campuses:false, notices:false, v3:false, v4:false, v5:false, v6:false, v7:false, v8:false, v9:false, v10:false, v11:false }, campuses:[], campusId:'',
   session:null, staff:null, announcements:[], notices:[], documents:[], gradingScale:null, moduleGrading:[], loadedAt:null, lastSyncedAt:null, offline:false, syncing:false, pendingSync:0, gateNotice:null,
   currentStudentId:null, currentStudent:null, resetNotice:false,
   page:'', notifFilter:'all', myRequest:null, pendingRequests:0, addingRole:false, weekMonday:'', weekLayers:{}, focusBlock:null, viewMode:'', dayIso:'', monthIso:'', agendaDays:14,

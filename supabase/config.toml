@@ -1,0 +1,8 @@
+# Marks this folder as the Supabase project, so the CLI doesn't pick up a config from a parent folder.
+# It only holds what Edge Function deploys need. Don't run `supabase config push` with it:
+# that would reset the live project's other settings to defaults.
+project_id = "uneswa-timetable"
+
+# The database calls send-push with the webhook secret, not a user's login.
+[functions.send-push]
+verify_jwt = false

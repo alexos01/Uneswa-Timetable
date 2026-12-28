@@ -31,6 +31,7 @@ export async function detectCapabilities(){
     state.caps.v8 = !v.error && v.data >= 8; // official marking schemes and GPA scale (migration 008)
     state.caps.v9 = !v.error && v.data >= 9; // one-time codes for setting a student password (migration 009)
     state.caps.v10 = !v.error && v.data >= 10; // the school register, off until switched on (migration 010)
+    state.caps.v11 = !v.error && v.data >= 11; // making a timetable from an earlier one (migration 011)
   }
   return state.caps;
 }
