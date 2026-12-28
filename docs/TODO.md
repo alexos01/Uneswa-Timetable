@@ -6,7 +6,12 @@ The mobile app work is on `main`. The live site runs the new code in single-camp
 
 The real `send-push` secret was committed to this public repo on 19 Oct 2026. Until it's changed in Supabase, anyone who finds it can send notifications to every student with reminders on.
 
-- [×] Follow [`push-secret.md`](push-secret.md). About ten minutes.
+- [ ] Follow [`push-secret.md`](push-secret.md). About ten minutes. **Still open:** a check on 28 Dec 2026 found the old secret still accepted.
+
+## Then: migration 009
+
+- [ ] In **SQL Editor**, run [`009_student_codes_and_push_scale.sql`](../supabase/migrations/009_student_codes_and_push_scale.sql). It stops anyone who knows a student number from claiming a record that has no password.
+- [ ] Redeploy the push function: `npx supabase@latest functions deploy send-push --no-verify-jwt --project-ref scmedarqqmpuhgdksthl`.
 
 ## 1. Run the database migrations
 

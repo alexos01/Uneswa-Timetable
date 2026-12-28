@@ -126,3 +126,11 @@ export function v7Seed(){
   s.tables.students.forEach(x=>{ x.extras = x.extras || {}; });
   return s;
 }
+
+/** After migration 009: marking schemes (008) and one-time codes for student passwords. */
+export function v9Seed(){
+  const s = v7Seed();
+  s.schemaVersion = 9;
+  s.tables.grading_scales = []; s.tables.module_grading = [];
+  return s;
+}

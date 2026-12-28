@@ -28,18 +28,36 @@ webpush.setVapidDetails(env('VAPID_SUBJECT'), env('VAPID_PUBLIC_KEY'), env('VAPI
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
 const SECRET = env('PUSH_WEBHOOK_SECRET');
 
-async function subscriptions(filter?: (q: any) => any): Promise<Sub[]> {
-  let q = db.from('push_subscriptions').select('*');
-  if (filter) q = filter(q);
-  const { data, error } = await q;
-  if (error) throw error;
-  return data ?? [];
+// Supabase returns at most 1,000 rows a request, so longer lists are read a page at a time.
+const PAGE = 1000;
+async function allRows(query: () => any, orderBy: string): Promise<any[]> {
+  const rows: any[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await query().order(orderBy).range(from, from + PAGE - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < PAGE) return rows;
+  }
+}
+
+function subscriptions(filter: (q: any) => any = q => q): Promise<Sub[]> {
+  return allRows(() => filter(db.from('push_subscriptions').select('*')), 'endpoint');
+}
+
+// Only the students with something starting now (migration 009). Before it, every subscription.
+async function dueSubscriptions(now: Date): Promise<Sub[]> {
+  try {
+    return await allRows(() => db.rpc('due_push_subscriptions', { p_at: now.toISOString() }), 'endpoint');
+  } catch (err) {
+    if ((err as { code?: string }).code !== 'PGRST202') throw err;
+    return subscriptions(q => q.eq('reminders', true));
+  }
 }
 
 async function send(targets: { sub: Sub; message: Message }[]) {
   let sent = 0;
   const gone: string[] = [];
-  await Promise.all(targets.map(async ({ sub, message }) => {
+  const one = async ({ sub, message }: { sub: Sub; message: Message }) => {
     try {
       await webpush.sendNotification(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
@@ -52,7 +70,8 @@ async function send(targets: { sub: Sub; message: Message }[]) {
       if (status === 404 || status === 410) gone.push(sub.endpoint);
       else console.error('push failed', status, (err as Error).message);
     }
-  }));
+  };
+  for (let i = 0; i < targets.length; i += 50) await Promise.all(targets.slice(i, i + 50).map(one)); // not thousands of connections at once
   // One by one with eq: endpoints hold characters a PostgREST in.(...) list can misread.
   for (const endpoint of gone) await db.from('push_subscriptions').delete().eq('endpoint', endpoint);
   return { sent, removed: gone.length, failed: targets.length - sent - gone.length };
@@ -85,7 +104,7 @@ async function onAnnouncement(record: any) {
 
 async function onTick() {
   const now = new Date();
-  const subs = await subscriptions(q => q.eq('reminders', true));
+  const subs = await dueSubscriptions(now);
   if (!subs.length) return { sent: 0, removed: 0, failed: 0 };
   const ids = [...new Set(subs.flatMap(s => s.module_ids ?? []))];
   const modules: any[] = [];
@@ -94,9 +113,8 @@ async function onTick() {
     if (error) throw error;
     modules.push(...(data ?? []));
   }
-  const { data: notices, error } = await db.from('class_notices').select('*').eq('notice_date', localClock(now).isoDate);
-  if (error) throw error;
-  return send(dueReminders({ subs, modules, notices: notices ?? [], now }));
+  const notices = await allRows(() => db.from('class_notices').select('*').eq('notice_date', localClock(now).isoDate), 'id');
+  return send(dueReminders({ subs, modules, notices, now }));
 }
 
 Deno.serve(async req => {

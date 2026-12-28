@@ -12,12 +12,23 @@ export function isNetworkError(err){
   return !!err && /failed to fetch|networkerror|load failed|network request failed|fetch failed/i.test(err.message || String(err));
 }
 
-export async function queueStudent(row){
-  const box = (await store.get(OUTBOX)) || {};
-  box[row.id] = row;
-  await store.set(OUTBOX, box);
-  state.pendingSync = Object.keys(box).length;
+/* Every change to the outbox reads it afresh and runs after the one before, so a change
+   queued while another is being sent is never overwritten. */
+let boxChain = Promise.resolve();
+function changeBox(fn){
+  const run = boxChain.then(async ()=>{
+    const box = (await store.get(OUTBOX)) || {};
+    fn(box);
+    await store.set(OUTBOX, box);
+    state.pendingSync = Object.keys(box).length;
+  });
+  boxChain = run.catch(()=>{});
+  return run;
 }
+
+export const queueStudent = row=>changeBox(box=>{ box[row.id] = row; });
+/** Forgets a queued record that is no newer than `row`, which the server now has. */
+export const dropQueued = row=>changeBox(box=>{ if(box[row.id] && (box[row.id].updated_at || '') <= (row.updated_at || '')) delete box[row.id]; });
 
 export async function pendingStudents(){
   return Object.values((await store.get(OUTBOX)) || {});
@@ -36,18 +47,29 @@ export async function saveOwnRecord(sb, row){
   return { data: data.student, error: null };
 }
 
-/** Sends every queued record. Returns how many were sent; stops at the first network error. */
-export async function flushOutbox(sb){
-  const box = (await store.get(OUTBOX)) || {};
+/** The database refused the data itself, so sending it again would fail the same way.
+    (PGRST0xx is the API failing to reach the database, which passes.) */
+const isRefused = err=>/^(22|23|42|P0|PGRST[1-9])/.test(err?.code || '');
+
+/** Sends every queued record. Returns how many were sent; stops at the first error that may pass
+    (no connection, server busy) and keeps the rest. Calls made while one is running share it. */
+let flushing = null;
+export function flushOutbox(sb){
+  return flushing ||= flushNow(sb).finally(()=>{ flushing = null; });
+}
+async function flushNow(sb){
   let sent = 0;
-  for(const [id, row] of Object.entries(box)){
-    const { error, signedOut } = await saveOwnRecord(sb, row);
-    if(error && isNetworkError(error)) break;
-    if(error || signedOut) console.error('Queued change rejected', id, error || 'signed out'); // dropped: retrying would fail the same way
-    else sent++;
-    delete box[id];
+  for(let pass = 0; pass < 5; pass++){ // again if something was queued meanwhile
+    const rows = await pendingStudents();
+    if(!rows.length) break;
+    for(const row of rows){
+      const { error, signedOut } = await saveOwnRecord(sb, row);
+      if(error && !isRefused(error)) return sent;
+      if(error || signedOut) console.error('Queued change rejected', row.id, error || 'signed out');
+      else sent++;
+      const was = JSON.stringify(row);
+      await changeBox(box=>{ if(JSON.stringify(box[row.id]) === was) delete box[row.id]; }); // changed again meanwhile: stays queued
+    }
   }
-  await store.set(OUTBOX, box);
-  state.pendingSync = Object.keys(box).length;
   return sent;
 }

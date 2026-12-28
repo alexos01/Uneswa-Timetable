@@ -24,6 +24,8 @@ What was checked, what was changed, and what is still yours to do. Last reviewed
 
 ## Still yours to do
 
+* **Run migration 009.** Until then, anyone who knows a student number with no password (never set, or just reset) can claim that record.
+* **New student numbers are not verified.** The app has no list of real students, so someone can register a number nobody has used yet. The real owner then needs a campus admin to reset it. Fixing this fully needs a student list or sign-in from the university.
 * **Exposed files.** GitHub Pages serves the whole repository, so `tests/`, `supabase/`, `docs/` and the native projects are public. None contains secrets, but there is no reason to publish them. Serve only what `npm run build` puts in `www/` (for example with a small GitHub Actions workflow that deploys `www/`), and do the same on `uneswa.ac.sz`.
 * **Real HTTP headers.** GitHub Pages cannot set headers. On the university's server add `Strict-Transport-Security`, `X-Content-Type-Options: nosniff` and `frame-ancestors 'none'` (the last one cannot be set from a page tag).
 * **AI import keys.** An admin's Anthropic API key is kept in that admin's browser (`localStorage`) and sent only to `api.anthropic.com`, which is the only outside host besides Supabase in `connect-src`. Only the released timetable document goes to Anthropic, never student records. Forget key on the AI Import card removes it.

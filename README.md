@@ -130,6 +130,8 @@ supabase functions deploy moodle-calendar
 
 A class rep can set a scheme first, but can't change or remove one a lecturer or admin set. The database enforces this and records who set each scheme, whatever the browser sends. On **Progress**, a student's subject averages weight each kind of work by the scheme (spread over the kinds marked so far), and the GPA uses the campus scale, weighted by module credits (a module with no credits set counts as the average of those that have them). Under **How your marks count**, a student sees each module's scheme and who set it, and can set their own scheme or scale only where staff haven't. Before 008, or where nothing is set, every mark counts the same and the GPA is a rough estimate on a generic 4.0 scale.
 
+**One-time codes and push at scale (migration 009).** Run `009_student_codes_and_push_scale.sql` after 008, then redeploy `send-push` (`npx supabase@latest functions deploy send-push --no-verify-jwt`). An existing student record without a password can then only be opened with a one-time code from a campus admin, and the reminder check each minute reads only the students who are due. Students who already have a password notice nothing.
+
 **PDF designs.** **Export PDF** (and Settings → Download PDF, and a course's download under Modules) asks which design to use, and remembers the choice:
 
 | Design | For |
@@ -176,7 +178,7 @@ Upload the PDF itself under **Admin → Settings → Official timetable PDF** as
 
 ### Student passwords
 
-After migration 004, a student signs in with their student number and a password they choose; the first password set on a number claims it, including records made before passwords. The device keeps a sign-in token, never the password, so the app opens straight away on that phone and still works offline. Five wrong passwords lock the number for 15 minutes. A campus admin resets a forgotten password under **Staff → Students**, and the student chooses a new one.
+After migration 004, a student signs in with their student number and a password they choose; a new number is registered by the first person to use it. A record that already exists without a password needs a one-time code from a campus admin (migration 009; before it, the first password set on the number claims the record). The device keeps a sign-in token, never the password, so the app opens straight away on that phone and still works offline. Five wrong passwords lock the number for 15 minutes. A campus admin resets a forgotten password under **Staff → Students** and gets a one-time code, shown once and valid for 7 days, to give the student after checking who they are. Five wrong codes lock it for 15 minutes.
 
 ## Configuration
 

@@ -48,6 +48,14 @@
         }
         cred.failed_attempts = 0; cred.locked_until = null;
       }else{
+        if(v9() && ctx.tables.students.some(r=>r.id===id)){ // migration 009: an existing record needs its one-time code
+          const given = String(args.p_code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+          if(!given) return { data:{ error:'code_required' }, error:null };
+          const c = codes().find(x=>x.student_id===id);
+          if(!c) return { data:{ error:'code_expired' }, error:null };
+          if(c.code !== given){ c.failed_attempts++; return { data:{ error:'wrong_code', attempts_left: 5 - c.failed_attempts }, error:null }; }
+          tables.student_codes = codes().filter(x=>x!==c);
+        }
         if(!ctx.tables.students.some(r=>r.id===id)) ctx.tables.students.push({ id, name, campus_id: args.p_campus || 'kwaluseni', programme_id:null, module_ids:[], semester_version:1, updated_at:new Date().toISOString(), history:[] });
         creds().push({ student_id:id, password:pw, failed_attempts:0, locked_until:null });
       }
@@ -86,6 +94,13 @@
       tables.student_sessions = sessions().filter(x=>x.student_id!==args.p_id);
       return { data:null, error:null };
     },
+    issue_student_code(args, ctx){
+      if(!v9()) return notFound('issue_student_code');
+      const r = rpcs.reset_student_password(args, ctx);
+      if(r.error) return r;
+      tables.student_codes = codes().filter(c=>c.student_id!==args.p_id).concat([{ student_id:args.p_id, code:'ABCD2345', failed_attempts:0 }]);
+      return { data:'ABCD-2345', error:null };
+    },
     request_role(args, ctx){
       if(!ctx.uid) return { data:null, error:{ code:'42501', message:'Sign in first' } };
       if((ctx.tables.staff||[]).some(x=>x.user_id===ctx.uid)) return { data:null, error:{ message:'This account already has a role' } };
@@ -116,6 +131,8 @@
       return { data:row, error:null };
     },
   };
+  function v9(){ return (seed.schemaVersion||0) >= 9; }
+  function codes(){ return tables.student_codes = tables.student_codes || []; }
   function v4(){ return (seed.schemaVersion||0) >= 4; }
   function notFound(name){ return { data:null, error:{ code:'PGRST202', message:`Could not find the function public.${name}` } }; }
   function creds(){ return tables.student_credentials = tables.student_credentials || []; }
@@ -183,6 +200,8 @@
       let out;
       if(this.op==='select'){
         out = rows.filter(match);
+        // Like Postgres, rows that tie in the requested order may come back differently on each page.
+        if(this._range && (this._range[0] / (this._range[1] - this._range[0] + 1)) % 2) out.reverse();
         for(const [c,asc] of this._order.slice().reverse()) out.sort((a,b)=>{ const x=a[c]??'', y=b[c]??''; return (x<y?-1:x>y?1:0)*(asc?1:-1); });
         const count = out.length;
         if(this._range) out = out.slice(this._range[0], this._range[1]+1);

@@ -89,6 +89,10 @@ const STUDENT_ID = /^[0-9A-Za-z]{4,20}$/;
 function signInError(r){
   if(r.error === 'wrong_password') return `Wrong password. ${r.attempts_left} more ${r.attempts_left===1?'try':'tries'} before this number is locked for 15 minutes.`;
   if(r.error === 'locked') return `Too many wrong passwords. Try again after ${new Date(r.until).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}.`;
+  if(r.error === 'code_required') return 'Enter the one-time code from your campus admin.';
+  if(r.error === 'wrong_code') return `That code is not right. ${r.attempts_left} more ${r.attempts_left===1?'try':'tries'} before a 15 minute wait.`;
+  if(r.error === 'code_locked') return `Too many wrong codes. Try again after ${new Date(r.until).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}.`;
+  if(r.error === 'code_expired') return 'There is no working code for this number. Ask your campus admin for a new one.';
   if(r.error === 'short_password') return `Passwords need at least ${MIN_PASSWORD} characters.`;
   if(r.error === 'bad_id') return 'Check your student number.';
   return 'Something went wrong. Try again.';
@@ -112,10 +116,11 @@ function renderPasswordGate(){
   const step = gateStep;
   const campusField = state.caps.campuses ? `<div class="field"><label for="gateCampus">Campus</label><select id="gateCampus">${state.campuses.map(c=>`<option value="${esc(c.id)}" ${c.id===(step?.campus||state.campusId)?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>` : '';
   const choosing = step && step.status !== 'password';
+  const needsCode = step?.status === 'no_password' && state.caps.v9;
   const unified = !!state.caps.v6; // one box for students and staff
   const title = !step ? (!unified ? 'Find your timetable' : gateMode === 'signup' ? 'Create your account' : 'Sign in') : step.status === 'password' ? 'Enter your password' : step.status === 'new' ? 'Create your timetable' : 'Choose a password';
   const intro = !step ? '' : step.status === 'no_password'
-    ? `<p class="muted">Student number <b>${esc(step.id)}</b> has no password yet. Choose one now. From then on it opens this timetable on any phone.</p>`
+    ? `<p class="muted">Student number <b>${esc(step.id)}</b> has no password yet. ${needsCode ? 'To keep your timetable safe, ask your campus admin for a one-time code, then choose a password.' : 'Choose one now.'} From then on it opens this timetable on any phone.</p>`
     : step.status === 'new' ? `<p class="muted">Student number <b>${esc(step.id)}</b> is new here. Choose a password to keep your timetable yours.</p>`
     : `<p class="muted">Student number <b>${esc(step.id)}</b></p>`;
   wrap.innerHTML = `<form class="adminlock card" id="gateForm" novalidate>
@@ -126,6 +131,7 @@ function renderPasswordGate(){
       <div id="emailBox"></div><div id="campusBox">${campusField}</div>`
       : `${intro}<input type="hidden" id="gateId" autocomplete="username" value="${esc(step.id)}">
         ${step.status === 'new' ? '<div class="field"><label for="gateName">Your name</label><input id="gateName" autocomplete="name" placeholder="e.g. Nomvula Dlamini"></div>' : ''}
+        ${needsCode ? '<div class="field"><label for="gateCode">One-time code</label><input id="gateCode" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="e.g. ABCD-2345"></div>' : ''}
         <div class="field"><label for="gatePass">${choosing ? 'Choose a password' : 'Password'}</label><input id="gatePass" type="password" autocomplete="${choosing ? 'new-password' : 'current-password'}"></div>
         ${choosing ? '<div class="field"><label for="gatePass2">Type it again</label><input id="gatePass2" type="password" autocomplete="new-password"></div>' : ''}
         <label class="showpass"><input type="checkbox" id="gateShow"> Show password</label>
@@ -167,7 +173,7 @@ function renderPasswordGate(){
       sync();
     }
     q('#gateShow')?.addEventListener('change', e=>{ for(const id of ['#gatePass', '#gatePass2']){ const f = q(id); if(f) f.type = e.target.checked ? 'text' : 'password'; } });
-    (q('#gatePass') || q('#gateId'))?.focus();
+    (q('#gateCode') || q('#gatePass') || q('#gateId'))?.focus();
     const emailSubmit = async ()=>{
       const email = q('#gateId').value.trim(), pass = q('#gatePass').value;
       if(!/^\S+@\S+\.\S+$/.test(email)) return fail('Check your email address.');
@@ -211,11 +217,12 @@ function renderPasswordGate(){
         return;
       }
       const pass = q('#gatePass').value;
+      if(needsCode && !q('#gateCode').value.trim()) return fail('Enter the one-time code from your campus admin.');
       if(pass.length < MIN_PASSWORD) return fail(`Passwords need at least ${MIN_PASSWORD} characters.`);
       if(choosing && pass !== q('#gatePass2').value) return fail("The two passwords don't match.");
       if(choosing && !q('#gateTerms').checked) return fail('Please agree to the Terms and the Privacy Policy to create your account.');
       try{
-        const r = await studentSignIn(step.id, pass, { name: q('#gateName')?.value.trim() || null, campus: step.campus });
+        const r = await studentSignIn(step.id, pass, { name: q('#gateName')?.value.trim() || null, campus: step.campus, code: q('#gateCode')?.value.trim() || null });
         if(r.error) return fail(signInError(r));
         if(choosing) recordAcceptance();
         await enterTimetable(r.student);
