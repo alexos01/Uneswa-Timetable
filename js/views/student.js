@@ -34,6 +34,7 @@ import { colorsFor } from '../lib/subjects.js';
 import { examsFor, dateOf, isoOf, mondayOf } from '../lib/weekview.js';
 import { nextExam } from '../lib/agenda.js';
 import { renderOfficialDocuments } from './documents.js';
+import { CALENDAR_EDITION, calendarPage, courseInfo, courseSummary, courseTitle, totalCredits } from '../lib/courses.js';
 import { mergeSessions, searchModules, sortSessions, subjectOf } from '../lib/modules.js';
 import { buildCalendar } from '../lib/calendar.js';
 import { changeFor, formatDay, localIsoDate, noticeSummary, noticesFor } from '../lib/notices.js';
@@ -585,7 +586,7 @@ export function renderProgModList(student){
     const blocks = mergeSessions(groups[code]); // what the student attends
     const checked = ids.some(id=>(student.module_ids||[]).includes(id));
     return `<label class="modrow"><input type="checkbox" data-ids="${ids.join(',')}" ${checked?'checked':''}>
-      <div><div class="code">${esc(code)} <span class="muted">(${blocks.length} session${blocks.length>1?'s':''}/wk)</span></div>
+      <div><div class="code">${esc(code)} ${courseTitle(code) ? `<span class="modtitle">${esc(courseTitle(code))}</span> ` : ''}<span class="muted">(${blocks.length} session${blocks.length>1?'s':''}/wk)</span></div>
       <div class="meta">${esc(sessionSummary(blocks))}</div></div></label>`;
   }).join('');
   el.querySelectorAll('input[type=checkbox]').forEach(cb=>{
@@ -596,7 +597,7 @@ export function renderSearchList(student, q){
   const el = document.getElementById('searchList');
   if(!el) return;
   state.searchQuery = q||'';
-  const results = searchModules(browsableModules(), q, { programmeId: state.pickProgramme, allCourses: state.searchAllCourses });
+  const results = searchModules(browsableModules(), q, { programmeId: state.pickProgramme, allCourses: state.searchAllCourses, titleOf: courseTitle });
   if(!(q||'').trim()){ el.innerHTML=''; return; }
   const scopeNote = state.pickProgramme && !state.searchAllCourses
     ? `No match in ${esc(progName(state.pickProgramme))}. Tick “Include other courses” to search electives.`
@@ -605,7 +606,7 @@ export function renderSearchList(student, q){
     const ids = g.sessions.map(s=>s.id);
     const checked = ids.some(id=>(student.module_ids||[]).includes(id));
     return `<label class="modrow"><input type="checkbox" data-ids="${ids.join(',')}" ${checked?'checked':''}>
-      <div><div class="code">${esc(g.code)} <span class="muted">· ${esc(progName(g.programme_id))}</span></div>
+      <div><div class="code">${esc(g.code)} ${courseTitle(g.code) ? `<span class="modtitle">${esc(courseTitle(g.code))}</span> ` : ''}<span class="muted">· ${esc(progName(g.programme_id))}</span></div>
       <div class="meta">${esc(sessionSummary(mergeSessions(g.sessions)))}</div></div></label>`;
   }).join('') || `<div class="empty-state">${scopeNote}</div>`;
   el.querySelectorAll('input[type=checkbox]').forEach(cb=>{
@@ -641,7 +642,20 @@ export function renderMyCourses(student){
     }
     card.appendChild(g);
   });
+  card.insertAdjacentHTML('beforeend', courseOutlineHtml([...uniqueCodes].sort()));
   return card;
+}
+
+/** What the UNESWA Calendar says about each registered module, and the credits they add up to. */
+function courseOutlineHtml(codes){
+  const rows = [...new Set(codes.map(c=>c.replace(/\(.*\)$/, '')))], known = rows.filter(courseInfo);
+  if(!known.length) return '';
+  const { total, unknown } = totalCredits(rows);
+  return `<div id="courseOutline"><div class="subhead">Course outline</div>
+    ${known.map(c=>{ const i = courseInfo(c); return `<div class="kv" data-outline="${esc(c)}" style="align-items:flex-start;"><span><b>${esc(c)}</b> ${esc(i.title)}<br><span class="muted">${esc(courseSummary(i))}${i.prerequisites.length ? `<br>Pass first: ${esc(i.prerequisites.join(', '))}` : ''}</span></span><a href="${esc(calendarPage(i))}" target="_blank" rel="noopener" aria-label="${esc(c)} in the UNESWA Calendar">p.&nbsp;${i.page}</a></div>`; }).join('')}
+    <div class="kv"><span><b>Total</b></span><b id="creditTotal">${total} credits</b></div>
+    ${unknown.length ? `<div class="muted">Not counted: ${esc(unknown.join(', '))}. The Calendar has no single credit figure for ${unknown.length === 1 ? 'it' : 'them'}.</div>` : ''}
+    <div class="muted" style="margin-top:6px;">From the UNESWA Calendar ${esc(CALENDAR_EDITION)}. Check with your department: courses change between editions.</div></div>`;
 }
 
 export function renderWeekGrid(student){

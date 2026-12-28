@@ -41,9 +41,14 @@ const r1 = n=>Math.round(n * 10) / 10;
    official one; a student may set their own, which applies only where staff have set nothing. */
 
 /** A subject's average. With `weights`, each kind is averaged first and the kinds are combined by their
-    weights, spread over the kinds that have marks so far (so a mid-semester average is still fair). */
-export function subjectAverage(list, weights){
-  if(!weights || !Object.keys(weights).length) return wmean(list);
+    weights, spread over the kinds that have marks so far (so a mid-semester average is still fair).
+    Without weights, `coursework` (the Calendar's share for everything but the exam, in %) is used. */
+export function subjectAverage(list, weights, coursework = null){
+  if(!weights || !Object.keys(weights).length){
+    const exam = list.filter(g=>g.kind === 'exam'), work = list.filter(g=>g.kind !== 'exam');
+    if(!coursework || !exam.length || !work.length) return wmean(list);
+    return (wmean(work) * coursework + wmean(exam) * (100 - coursework)) / 100;
+  }
   const byKind = new Map();
   for(const g of list) (byKind.get(g.kind) || byKind.set(g.kind, []).get(g.kind)).push(g);
   let sum = 0, w = 0;
@@ -58,7 +63,7 @@ export function subjectAverage(list, weights){
 export function subjectStats(grades, schemes = {}){
   const by = new Map();
   for(const g of grades || []) (by.get(g.code) || by.set(g.code, []).get(g.code)).push(g);
-  return [...by].map(([code, list])=>({ code, count:list.length, average:r1(subjectAverage(list, schemes[code]?.weights)), best:r1(Math.max(...list.map(percent))), worst:r1(Math.min(...list.map(percent))) }))
+  return [...by].map(([code, list])=>({ code, count:list.length, average:r1(subjectAverage(list, schemes[code]?.weights, schemes[code]?.coursework)), best:r1(Math.max(...list.map(percent))), worst:r1(Math.min(...list.map(percent))) }))
     .sort((a, b)=>a.code.localeCompare(b.code));
 }
 /** Average over every subject, each subject counting once. 0 when there are no grades. */
@@ -74,12 +79,15 @@ export function trend(grades){
   const last = wmean(dated.slice(-n)), before = wmean(dated.slice(-2 * n, -n));
   return last - before > 2 ? 'up' : before - last > 2 ? 'down' : 'flat';
 }
-/** The generic 4.0 scale, used until the campus admin (or the student) sets one. Faculties differ, so the app says so. */
+/** The university's scale, out of 6 (UNESWA Calendar 2023/2024, regulation 011.11). Used until a campus admin sets another. */
 export const DEFAULT_SCALE = [
-  { min:80, point:4, letter:'A' }, { min:75, point:3.7, letter:'A-' }, { min:70, point:3.3, letter:'B+' }, { min:65, point:3, letter:'B' },
-  { min:60, point:2.7, letter:'B-' }, { min:55, point:2.3, letter:'C+' }, { min:50, point:2, letter:'C' }, { min:45, point:1.3, letter:'D+' },
-  { min:40, point:1, letter:'D' }, { min:0, point:0, letter:'F' },
+  { min:90, point:6, letter:'A+' }, { min:85, point:5.5, letter:'A' }, { min:80, point:5, letter:'A-' }, { min:75, point:4.5, letter:'B+' },
+  { min:70, point:4, letter:'B' }, { min:65, point:3.5, letter:'C+' }, { min:60, point:3, letter:'C' }, { min:55, point:2.5, letter:'D+' },
+  { min:50, point:2, letter:'D' }, { min:45, point:1.5, letter:'E+' }, { min:40, point:1, letter:'E' }, { min:35, point:0.5, letter:'F+' },
+  { min:0, point:0, letter:'F' },
 ];
+/** The Bachelor's class a cumulative GPA on that scale falls in (regulation 014.11). */
+export const degreeClass = gpa=>gpa >= 5 ? 'First Class' : gpa >= 4 ? 'Second Class, Upper Division' : gpa >= 3 ? 'Second Class, Lower Division' : gpa >= 2 ? 'Pass' : '';
 const byMin = bands=>[...bands].sort((a, b)=>b.min - a.min);
 /** The band a percentage falls in, on `scale` (highest `min` it reaches). */
 export const bandFor = (pct, scale = DEFAULT_SCALE)=>byMin(scale).find(b=>pct >= b.min) || { min:0, point:0, letter:'F' };
@@ -134,23 +142,24 @@ export function validateScale(bands){
 export const cleanScale = bands=>byMin(bands).map(b=>({ min:Number(b.min), point:Number(b.point), letter:String(b.letter || '').trim().slice(0, 4) }));
 
 /** The scheme that applies to each code: staff's where set (they have the final say), else the student's own.
-    `official` is a list of module_grading rows; `own` is { code:{ credits, weights } }. */
-export function effectiveSchemes(codes, official = [], own = {}){
+    `official` is a list of module_grading rows; `own` is { code:{ credits, weights } }. `calendar(code)` gives the
+    Calendar's { credits, coursework }, which fill whatever nobody has set. */
+export function effectiveSchemes(codes, official = [], own = {}, calendar = ()=>null){
   const staff = new Map((official || []).map(r=>[r.code, r]));
   const out = {};
   for(const code of codes){
-    const o = staff.get(code), mine = own?.[code];
-    if(o) out[code] = { credits:o.credits ?? null, weights:o.weights || {}, source:'staff', setBy:o.set_by_name || '', role:o.set_by_role || '', updatedAt:o.updated_at || '' };
-    else if(mine) out[code] = { credits:mine.credits ?? null, weights:mine.weights || {}, source:'own' };
-    else out[code] = { credits:null, weights:{}, source:'none' };
+    const o = staff.get(code), mine = own?.[code], cal = calendar(code);
+    if(o) out[code] = { credits:o.credits ?? cal?.credits ?? null, weights:o.weights || {}, source:'staff', setBy:o.set_by_name || '', role:o.set_by_role || '', updatedAt:o.updated_at || '' };
+    else if(mine) out[code] = { credits:mine.credits ?? cal?.credits ?? null, weights:mine.weights || {}, source:'own' };
+    else out[code] = { credits:cal?.credits ?? null, weights:{}, coursework:cal?.coursework ?? null, source:cal?.credits || cal?.coursework ? 'calendar' : 'none' };
   }
   return out;
 }
-/** The scale that applies: the campus's if an admin set one, else the student's own, else the generic one. */
+/** The scale that applies: the campus's if an admin set one, else the student's own, else the Calendar's. */
 export function effectiveScale(campusRow, own){
   if(campusRow?.bands?.length) return { bands:campusRow.bands, source:'staff', setBy:campusRow.updated_by_name || '' };
   if(own?.length) return { bands:own, source:'own' };
-  return { bands:DEFAULT_SCALE, source:'none' };
+  return { bands:DEFAULT_SCALE, source:'calendar' };
 }
 /** A staff member's role may replace the scheme last set by `previousRole`? A class rep can't overrule a
     lecturer or admin; the database enforces the same. */

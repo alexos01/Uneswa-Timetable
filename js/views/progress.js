@@ -1,6 +1,7 @@
 import { state } from '../state.js';
 import { esc, toast } from '../util.js';
-import { GRADE_KINDS, KIND_LABEL, addGrade, bandFor, cleanScale, effectiveScale, effectiveSchemes, gpaEstimate, maxPoint, overallAverage, percent, removeGrade, subjectStats, trend, validateScale } from '../lib/grades.js';
+import { GRADE_KINDS, KIND_LABEL, addGrade, bandFor, cleanScale, effectiveScale, effectiveSchemes, gpaEstimate, maxPoint, overallAverage, percent, removeGrade, subjectStats, trend, validateScale, degreeClass } from '../lib/grades.js';
+import { CALENDAR_EDITION, courseInfo, courseworkShare } from '../lib/courses.js';
 import { FOCUS_PRESETS, byCode, clock, isFinished, logSession, minutesOn, nextTimer, remainingMs, startTimer, streak } from '../lib/focus.js';
 import { focusOf, gradesOf, gradingOf } from '../lib/extras.js';
 import { bindSchemeFields, checkScheme, readScale, scaleFields, schemeFields, setByText, weightsText } from './grading.js';
@@ -89,17 +90,17 @@ export function renderGrades(student, { colors, codes }){
   const grades = gradesOf(student), own = gradingOf(student);
   const allCodes = [...new Set([...codes, ...grades.map(g=>g.code)])].sort();
   // Staff's marking schemes and campus scale win; the student's own fill the gaps.
-  const schemes = effectiveSchemes(allCodes, state.caps.v8 ? state.moduleGrading : [], own.modules);
+  const schemes = effectiveSchemes(allCodes, state.caps.v8 ? state.moduleGrading : [], own.modules, c=>({ credits:courseInfo(c)?.credits, coursework:courseworkShare(c) }));
   const scale = effectiveScale(state.caps.v8 ? state.gradingScale : null, own.scale);
   const stats = subjectStats(grades, schemes), avg = overallAverage(grades, schemes), tr = trend(grades);
   const gpa = gpaEstimate(grades, { scale:scale.bands, schemes }), top = maxPoint(scale.bands);
   const scaleNote = scale.source === 'staff' ? `GPA out of ${top} on the campus scale set by ${esc(scale.setBy || 'your campus admin')}, weighted by module credits.`
     : scale.source === 'own' ? `GPA out of ${top} on your own scale, weighted by module credits.`
-    : 'The GPA is a rough estimate on a generic 4.0 scale. Your faculty may grade differently.';
+    : `GPA out of ${top} on the UNESWA scale, weighted by module credits (Calendar ${CALENDAR_EDITION}).${degreeClass(gpa) ? ` ${degreeClass(gpa)} range for a Bachelor's degree, if your cumulative GPA stays here.` : ' Below 2.00: at this level a semester brings an academic warning.'} An estimate from the marks you entered, not an official result.`;
   const arrow = { up:'<span class="trend up" title="Improving">▲ Improving</span>', down:'<span class="trend down" title="Dropping">▼ Dropping</span>', flat:'<span class="trend">● Steady</span>' }[tr] || '';
   const sorted = [...grades].sort((a, b)=>(b.date || '').localeCompare(a.date || ''));
   card.innerHTML = `<h2><span class="htitle">Grades</span>${grades.length ? ` <span class="tag">${grades.length}</span>` : ''}</h2>
-    ${grades.length ? `<div class="statrow"><div><b>${avg}%</b><span>Average</span></div><div><b id="grGpa">${gpa.toFixed(2)}</b><span>${scale.source === 'none' ? 'GPA estimate' : 'GPA'}</span></div><div>${arrow || '<b>-</b>'}<span>Trend</span></div></div>
+    ${grades.length ? `<div class="statrow"><div><b>${avg}%</b><span>Average</span></div><div><b id="grGpa">${gpa.toFixed(2)}</b><span>${scale.source === 'calendar' ? 'GPA estimate' : 'GPA'}</span></div><div>${arrow || '<b>-</b>'}<span>Trend</span></div></div>
       <div class="muted" id="grScaleNote" style="margin:-4px 0 10px;">${scaleNote}</div>
       ${stats.map(s=>`<div class="fcrow" data-subject="${esc(s.code)}"><span class="fccode">${esc(s.code)}</span>${bar(s.average, colorOf(colors, s.code).line)}<b>${s.average}%${bandFor(s.average, scale.bands).letter ? ` <span class="tag">${esc(bandFor(s.average, scale.bands).letter)}</span>` : ''}</b></div>`).join('')}
       ${stats.length > 1 ? `<div class="muted" style="margin:6px 0 10px;">Strongest: <b>${esc([...stats].sort((a, b)=>b.average - a.average)[0].code)}</b> · Needs most work: <b>${esc([...stats].sort((a, b)=>a.average - b.average)[0].code)}</b></div>` : ''}` : ''}
@@ -119,15 +120,15 @@ export function renderGrades(student, { colors, codes }){
         <b class="grpct">${Math.round(percent(g) * 10) / 10}%</b><button class="btn small danger" data-delgrade="${esc(g.id)}" aria-label="Delete ${esc(g.title)}">×</button></div>`).join('')}</div>`
       : '<div class="muted" style="margin-top:10px;">Add a mark as you get it back and see your average per subject.</div>'}
     ${allCodes.length ? `<details class="howcount" id="howCount" ${howOpen ? 'open' : ''}><summary>How your marks count</summary>
-      <div class="muted" style="margin:6px 0 8px;">What each kind of work is worth and each module’s credits. Where your lecturer, class rep or admin has set them, theirs are used.</div>
+      <div class="muted" style="margin:6px 0 8px;">What each kind of work is worth and each module’s credits. The UNESWA Calendar's credits and coursework-to-exam split are used unless your lecturer, class rep or admin has set something else.</div>
       ${allCodes.map(c=>{ const sc = schemes[c];
         return `<div class="schemerow" data-scheme="${esc(c)}"><div><b>${esc(c)}</b>${sc.credits ? ` · ${sc.credits} credits` : ''}
-            <div class="muted">${sc.source === 'none' ? 'Not set: every mark counts the same' : esc(weightsText(sc.weights))}</div></div>
+            <div class="muted">${sc.source === 'none' ? 'Not set: every mark counts the same' : sc.source === 'calendar' ? (sc.coursework ? `Coursework ${Math.round(sc.coursework)}% · Exam ${Math.round(100 - sc.coursework)}% (UNESWA Calendar)` : 'Every mark counts the same; credits from the UNESWA Calendar') : esc(weightsText(sc.weights))}</div></div>
           ${sc.source === 'staff' ? `<span class="tag locked" title="Set by staff">Set by ${esc(setByText(sc))}</span>`
             : `<button class="btn small secondary" type="button" data-editscheme="${esc(c)}">${sc.source === 'own' ? 'Edit mine' : 'Set my own'}</button>`}</div>`; }).join('')}
       <div id="ownScheme"></div>
       ${scale.source === 'staff' ? '' : `<div class="subhead">GPA scale</div>
-        <div class="muted" style="margin-bottom:6px;">${scale.source === 'own' ? 'You are using your own scale.' : 'Your campus has not set a scale yet, so a generic 4.0 scale is used.'} You can set the one your faculty uses.</div>
+        <div class="muted" style="margin-bottom:6px;">${scale.source === 'own' ? 'You are using your own scale.' : 'This is the UNESWA Calendar scale, out of 6.'} You can set another if your faculty uses one.</div>
         <button class="btn small secondary" type="button" id="ownScaleBtn">${scale.source === 'own' ? 'Edit my scale' : 'Set my own scale'}</button><div id="ownScale"></div>`}
     </details>` : ''}`;
   const q = s=>card.querySelector(s);
@@ -141,7 +142,7 @@ export function renderGrades(student, { colors, codes }){
   card.querySelectorAll('[data-editscheme]').forEach(b=>{ b.onclick = ()=>{
     const code = b.dataset.editscheme, mine = own.modules?.[code] || {};
     const box = q('#ownScheme');
-    box.innerHTML = `<div class="subhead">Your scheme for ${esc(code)}</div>${schemeFields('own', mine)}
+    box.innerHTML = `<div class="subhead">Your scheme for ${esc(code)}</div>${schemeFields('own', mine, { code })}
       <div class="row" style="margin-top:8px;"><button class="btn small" type="button" id="ownSave">Save</button>${own.modules?.[code] ? '<button class="btn small secondary danger" type="button" id="ownDel">Remove mine</button>' : ''}</div>`;
     const read = bindSchemeFields(box, 'own');
     box.querySelector('#ownSave').onclick = ()=>{
@@ -157,7 +158,7 @@ export function renderGrades(student, { colors, codes }){
     const box = q('#ownScale');
     const draw = ()=>{
       box.innerHTML = scaleFields('osc', bands) + `<div class="row" style="margin-top:8px;"><button class="btn small secondary" type="button" id="oscAdd">Add band</button>
-        <button class="btn small" type="button" id="oscSave">Save my scale</button>${own.scale ? '<button class="btn small secondary danger" type="button" id="oscDel">Use the generic scale</button>' : ''}</div>`;
+        <button class="btn small" type="button" id="oscSave">Save my scale</button>${own.scale ? '<button class="btn small secondary danger" type="button" id="oscDel">Use the UNESWA scale</button>' : ''}</div>`;
       box.querySelectorAll('[data-delband]').forEach(x=>{ x.onclick = ()=>{ bands = readScale(box, 'osc'); bands.splice(Number(x.dataset.delband), 1); draw(); }; });
       box.querySelector('#oscAdd').onclick = ()=>{ bands = [...readScale(box, 'osc'), { min:'', letter:'', point:'' }]; draw(); };
       box.querySelector('#oscSave').onclick = ()=>{ const b = readScale(box, 'osc'), err = validateScale(b); if(err){ toast(err); return; } saveGrading({ scale:cleanScale(b) }); };

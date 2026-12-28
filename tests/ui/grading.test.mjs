@@ -89,11 +89,11 @@ test('the campus admin sets the GPA scale and any module’s scheme in Settings'
   await staffSignIn(page, 'kadmin@test.local');
   await page.click('#staffSettingsBtn'); await page.waitForSelector('#scaleEditor');
   assert.match(await page.textContent('#scaleEditor'), /Not set yet/);
-  await page.fill('#scTable tr[data-band="0"] [data-f=point]', '5');
+  await page.fill('#scTable tr[data-band="0"] [data-f=point]', '6.5');
   await page.click('#scSave');
   assert.match(await page.textContent('#toast'), /fewer points|saved/);
   await page.waitForFunction(()=>(window.__FAKE_TABLES__.grading_scales || []).length === 1);
-  assert.equal((await tables(page)).grading_scales[0].bands[0].point, 5);
+  assert.equal((await tables(page)).grading_scales[0].bands[0].point, 6.5);
   assert.match(await page.textContent('#scaleEditor'), /Set by Kwaluseni Admin/);
   // Admins can pick any module on the campus.
   const codes = await page.$$eval('#adminSchemeCode option', o=>o.map(x=>x.value));

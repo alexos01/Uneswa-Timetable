@@ -67,13 +67,13 @@ export function subjectOf(code){
  * course loaded for the campus (electives). Results are grouped per course + code,
  * so ticking a result never pulls in another stream's sessions of the same code.
  */
-export function searchModules(modules, query, { programmeId = '', allCourses = false, limit = 40 } = {}){
+export function searchModules(modules, query, { programmeId = '', allCourses = false, limit = 40, titleOf = ()=>'' } = {}){
   const q = (query||'').trim().toLowerCase();
   if(!q) return [];
   const scoped = (programmeId && !allCourses) ? modules.filter(m=>m.programme_id===programmeId) : modules;
   const groups = new Map();
   for(const m of scoped){
-    if(!(m.code||'').toLowerCase().includes(q)) continue;
+    if(!(m.code||'').toLowerCase().includes(q) && !(q.length > 2 && titleOf(m.code).toLowerCase().includes(q))) continue;
     const key = `${m.programme_id||''}|${m.code}`;
     if(!groups.has(key)) groups.set(key, { code:m.code, programme_id:m.programme_id||null, sessions:[] });
     groups.get(key).sessions.push(m);
