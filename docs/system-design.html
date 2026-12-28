@@ -589,7 +589,7 @@ npm run sync             # copy into the Android and iOS projects</pre>
 <section id="risks">
   <h2>Risks &amp; open items</h2>
   <div class="callout crit">
-    <p><b>Student records stay publicly readable and writable until migration 004 is run.</b> Before it, students sign in with a student number and no password, so anyone with the anon key can read or change any student's record. 004 closes the students table and adds passwords. Until each existing student sets one, whoever first sets a password on a number claims it, just as anyone could change it before.</p>
+    <p><b>Student records stay publicly readable and writable until migration 004 is run.</b> Before it, students sign in with a student number and no password, so anyone with the anon key can read or change any student's record. 004 closes the students table and adds passwords. Until migration 009 is run, whoever first sets a password on an existing number claims it. After 009 that needs a one-time code from a campus admin.</p>
   </div>
   <div class="tbl"><table>
     <thead><tr><th>Item</th><th>Needed from</th></tr></thead>

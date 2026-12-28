@@ -53,7 +53,7 @@ function selfSignedCert(){
 
 let mock, pushService, fn, base, pushBase, pushes, deleted;
 const alive = browserKeys(), gone = browserKeys();
-let subs, modules, notices;
+let subs, modules, notices, listed = 0, dueSubs = null; // dueSubs null: migration 009 has not run
 
 before(async ()=>{
   pushes = []; deleted = [];
@@ -74,9 +74,14 @@ before(async ()=>{
     req.on('data', c=>chunks.push(c));
     req.on('end', ()=>{
       const url = new URL(req.url, 'http://x');
+      const page = v=>v.slice(Number(url.searchParams.get('offset') || 0)).slice(0, Math.min(1000, Number(url.searchParams.get('limit') || 1000))); // like Supabase: never more than 1,000 rows
       const json = v=>{ res.writeHead(200, { 'Content-Type':'application/json' }); res.end(JSON.stringify(v)); };
       if(url.pathname === '/rest/v1/push_subscriptions' && req.method === 'DELETE'){ deleted.push(url.searchParams.get('endpoint')); json([]); return; }
-      if(url.pathname === '/rest/v1/push_subscriptions') return json(subs);
+      if(url.pathname === '/rest/v1/push_subscriptions'){ listed++; return json(page(subs)); }
+      if(url.pathname === '/rest/v1/rpc/due_push_subscriptions'){
+        if(dueSubs) return json(page(dueSubs));
+        res.writeHead(404, { 'Content-Type':'application/json' }); res.end(JSON.stringify({ code:'PGRST202', message:'Could not find the function' })); return;
+      }
       if(url.pathname === '/rest/v1/modules') return json(modules);
       if(url.pathname === '/rest/v1/class_notices') return json(notices);
       res.writeHead(404); res.end();
@@ -151,4 +156,26 @@ test('a notice for one course is pushed only to students taking the module on th
   res = await call({ type:'INSERT', table:'class_notices', record });
   assert.deepEqual(await res.json(), { sent:1, removed:0, failed:0 });
   assert.equal(decrypt(pushes.find(x=>x.who === 'alive').body, alive).title, 'CSC111 Test: Test 1');
+});
+
+test('with migration 009, a tick asks only for the students who are due', async ()=>{
+  pushes.length = 0; listed = 0; dueSubs = [subs[0]];
+  const a = eswatiniNow(10), b = eswatiniNow(11);
+  modules = [
+    { id:'now10', code:'CSC111', day:a.day, start_time:a.time, end_time:null, venue:'MPH' },
+    { id:'now11', code:'CSC111', day:b.day, start_time:b.time, end_time:null, venue:'MPH' },
+  ];
+  assert.equal((await (await call({ type:'tick' })).json()).sent, 1);
+  assert.equal(listed, 0, 'the full list is not downloaded');
+  dueSubs = null;
+});
+
+test('a notice reaches every subscriber when there are more than 1,000', async ()=>{
+  const few = subs;
+  subs = Array.from({ length:1203 }, (_, i)=>({ ...few[0], endpoint:`${pushBase}/push/s${i}` }));
+  pushes.length = 0;
+  const res = await call({ type:'INSERT', table:'class_notices', record:{ id:'n3', campus_id:'kwaluseni', code:'CSC111', kind:'cancelled', notice_date: eswatiniNow().iso } });
+  assert.deepEqual(await res.json(), { sent:1203, removed:0, failed:0 });
+  assert.equal(new Set(pushes.map(p=>p.who)).size, 1203);
+  subs = few;
 });

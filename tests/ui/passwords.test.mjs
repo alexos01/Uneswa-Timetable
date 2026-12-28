@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, launch, openApp, tables } from './helpers.mjs';
-import { ids, signedInAs, v4Seed } from './fixtures.mjs';
+import { ids, signedInAs, v4Seed, v9Seed } from './fixtures.mjs';
 
 let server, browser;
 before(async ()=>{ server = await startServer(); browser = await launch(); });
@@ -177,4 +177,39 @@ test('offline, a signed-in student still opens and changes their timetable; sign
   await page.click('#gateGo');
   assert.match(await gateError(page), /offline\. Connect to the internet to sign in/);
   assert.deepEqual(errors.filter(e=>!/Failed to fetch|fetchAllRows/.test(e)), []);
+});
+
+test('a record without a password needs a one-time code from a campus admin', async ()=>{
+  const seed = v9Seed();
+  seed.tables.students = [{ id:'202100703', name:'Forgetful', campus_id:'kwaluseni', module_ids:['k1'], semester_version:1, history:[], study_plan:[], tasks:[], extras:{} }];
+  const { page, errors } = await openApp(browser, server.url, seed);
+
+  // Someone who only knows the number gets nowhere.
+  await enterNumber(page, '202100703');
+  const choose = async code=>{ await page.fill('#gateCode', code); await page.fill('#gatePass', 'newpass1'); await page.fill('#gatePass2', 'newpass1'); await page.check('#gateTerms'); await page.click('#gateGo'); };
+  await choose('');
+  assert.match(await gateError(page), /one-time code from your campus admin/);
+  await choose('WRNG-9999');
+  await page.waitForFunction(()=>/no working code/.test(document.querySelector('#gateError').textContent));
+  assert.equal((await tables(page)).student_credentials?.length || 0, 0);
+
+  // The admin resets it and reads out the code, which stays on screen through a redraw.
+  await page.click('#gateBack');
+  await page.fill('#gateId', 'kadmin@test.local'); await page.fill('#gatePass', 'secret'); await page.click('#gateGo');
+  await page.click('[data-t="students"]');
+  page.once('dialog', d=>d.accept());
+  await page.click('[data-reset="202100703"]');
+  await page.waitForSelector('.onecode');
+  await page.evaluate(async ()=>(await import('/js/render.js')).render());
+  await page.waitForSelector('.onecode');
+  const code = await page.textContent('.onecode');
+  await page.click('#stuCodeDone');
+  assert.equal(await page.locator('.onecode').count(), 0);
+  await page.click('#signOutBtn');
+
+  await enterNumber(page, '202100703');
+  await choose(code.toLowerCase());
+  await page.waitForSelector('[data-page=modules]');
+  assert.deepEqual((await tables(page)).students[0].module_ids, ['k1'], 'their timetable is still there');
+  assert.deepEqual(errors, []);
 });

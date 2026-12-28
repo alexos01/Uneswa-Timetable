@@ -68,7 +68,28 @@ select public.t_expect('while locked even the right password is refused', null, 
 update public.student_credentials set locked_until = now() - interval '1 second' where student_id = '202300001';
 select public.t_expect('after the lock the right password works', null, $q$select 1 where public.student_sign_in('202300001', 'secret1') ? 'token'$q$, 'rows:1');
 
-select public.t_expect('the first password claims an old record', null, $q$insert into public.t_tokens select 'old', public.student_sign_in('202100900', 'mine123') ->> 'token'$q$, 'rows:1');
+-- Since migration 009 an existing record needs a one-time code from its campus admin.
+create table public.t_codes (code text);
+grant all on public.t_codes to anon, authenticated;
+select public.t_expect('without a code an old record cannot be claimed', null, $q$select 1 where public.student_sign_in('202100900', 'mine123') ->> 'error' = 'code_required'$q$, 'rows:1');
+select public.t_expect('a guess does not work before a code exists', null, $q$select 1 where public.student_sign_in('202100900', 'mine123', p_code => 'AAAA-AAAA') ->> 'error' = 'code_expired'$q$, 'rows:1');
+select public.t_expect('students cannot issue a code', null, $q$select public.issue_student_code('202100900')$q$, 'error:42501');
+select public.t_expect('another campus admin cannot issue a code', :ladmin, $q$select public.issue_student_code('202100900')$q$, 'error:42501');
+select public.t_expect('the campus admin issues a code', :kadmin, $q$insert into public.t_codes select public.issue_student_code('202100900')$q$, 'rows:1');
+select public.t_expect('codes cannot be read back', :kadmin, $q$select * from public.student_codes$q$, 'error:42501');
+select public.t_expect('a wrong code is refused with attempts left', null, $q$select 1 where public.student_sign_in('202100900', 'mine123', p_code => 'AAAA-AAAA') ->> 'attempts_left' = '4'$q$, 'rows:1');
+do $$ begin perform public.student_sign_in('202100900', 'mine123', p_code => 'AAAA-AAA' || i) from generate_series(2, 4) i; end $$;
+select public.t_expect('the fifth wrong code locks it', null, $q$select 1 where public.student_sign_in('202100900', 'mine123', p_code => 'AAAA-AAA5') ->> 'error' = 'code_locked'$q$, 'rows:1');
+select public.t_expect('while locked even the right code is refused', null, $q$select 1 where public.student_sign_in('202100900', 'mine123', p_code => (select code from public.t_codes)) ->> 'error' = 'code_locked'$q$, 'rows:1');
+update public.student_codes set locked_until = null, expires_at = now() - interval '1 second';
+select public.t_expect('an old code has expired', null, $q$select 1 where public.student_sign_in('202100900', 'mine123', p_code => (select code from public.t_codes)) ->> 'error' = 'code_expired'$q$, 'rows:1');
+update public.student_codes set expires_at = now() + interval '1 day';
+select public.t_expect('the right code, typed loosely, sets the password', null, $q$insert into public.t_tokens select 'old', public.student_sign_in('202100900', 'mine123', p_code => lower(replace((select code from public.t_codes), '-', ' '))) ->> 'token'$q$, 'rows:1');
+do $$ begin
+  if (select token from public.t_tokens where who = 'old') is null then raise exception 'FAIL the right code gives a token'; end if;
+  if exists (select 1 from public.student_codes) then raise exception 'FAIL a used code is kept'; end if;
+  raise notice 'ok  a code works once';
+end $$;
 select public.t_expect('the claimed record keeps its name', null, $q$select 1 where public.student_get((select token from public.t_tokens where who='old')) #>> '{student,name}' = 'Before Passwords'$q$, 'rows:1');
 select public.t_expect('nobody else can claim it after that', null, $q$select 1 where public.student_sign_in('202100900', 'theirs1') ->> 'error' = 'wrong_password'$q$, 'rows:1');
 
@@ -84,7 +105,10 @@ select public.t_expect('anon cannot reset a password', null, $q$select public.re
 select public.t_expect('luyengo admin cannot reset a kwaluseni student', :ladmin, $q$select public.reset_student_password('202100900')$q$, 'error:42501');
 select public.t_expect('kwaluseni admin resets the password', :kadmin, $q$select public.reset_student_password('202100900')$q$, 'rows:1');
 select public.t_expect('the reset signs the student out', null, $q$select 1 where public.student_get((select token from public.t_tokens where who='old')) ->> 'error' = 'signed_out'$q$, 'rows:1');
-select public.t_expect('and lets them choose a new password', null, $q$select 1 where public.student_sign_in('202100900', 'newpass1') ? 'token'$q$, 'rows:1');
+select public.t_expect('after a reset the number alone is not enough', null, $q$select 1 where public.student_sign_in('202100900', 'newpass1') ->> 'error' = 'code_required'$q$, 'rows:1');
+update public.t_codes set code = null;
+select public.t_expect('the admin issues a new code', :kadmin, $q$update public.t_codes set code = public.issue_student_code('202100900')$q$, 'rows:1');
+select public.t_expect('and lets them choose a new password', null, $q$select 1 where public.student_sign_in('202100900', 'newpass1', p_code => (select code from public.t_codes)) ? 'token'$q$, 'rows:1');
 
 select public.t_expect('signing out ends the token', null, $q$select public.student_sign_out((select token from public.t_tokens where who='new'))$q$, 'rows:1');
 select public.t_expect('a signed-out token reads nothing', null, $q$select 1 where public.student_get((select token from public.t_tokens where who='new')) ->> 'error' = 'signed_out'$q$, 'rows:1');

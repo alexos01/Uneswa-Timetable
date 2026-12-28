@@ -2,7 +2,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, DEFAULT_CAMPUS } from './config.js';
 import { render, renderStatus } from './render.js';
 import { state } from './state.js';
 import { toast } from './util.js';
-import { flushOutbox, isNetworkError, queueStudent, saveOwnRecord } from './sync.js';
+import { dropQueued, flushOutbox, isNetworkError, queueStudent, saveOwnRecord } from './sync.js';
 import { clearToken, getToken, setToken } from './student-token.js';
 
 export const sb = (SUPABASE_URL.includes('YOUR-PROJECT')) ? null : supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -29,6 +29,7 @@ export async function detectCapabilities(){
     state.caps.v6 = !v.error && v.data >= 6; // one login, role requests (migration 006)
     state.caps.v7 = !v.error && v.data >= 7; // grades, focus, Moodle, rotating weeks (migration 007)
     state.caps.v8 = !v.error && v.data >= 8; // official marking schemes and GPA scale (migration 008)
+    state.caps.v9 = !v.error && v.data >= 9; // one-time codes for setting a student password (migration 009)
   }
   return state.caps;
 }
@@ -55,6 +56,7 @@ export async function fetchAllRows(table, orderCol, ascending, filter){
     let q = sb.from(table).select('*').range(from, from+pageSize-1);
     if(filter) q = filter(q);
     if(orderCol) q = q.order(orderCol, { ascending: ascending!==false });
+    q = q.order('id'); // many rows share a code: without a tie-break, a row could fall between two pages
     const { data, error } = await q;
     if(error){ console.error('fetchAllRows', table, error); throw error; }
     all = all.concat(data);
@@ -237,6 +239,7 @@ async function saveStudentNow(student){
   if(!state.offline){
     const { data, error, signedOut } = await saveOwnRecord(sb, row);
     if(signedOut){ studentSignedOut(); return null; }
+    if(!error) await dropQueued(row); // an older change still waiting must not be sent over this one
     if(!error){ state.lastSyncedAt = new Date().toISOString(); document.dispatchEvent(new CustomEvent('student:saved', { detail:data })); return keepSaved(data, row); }
     if(!isNetworkError(error)){ console.error(error); toast('Could not save: '+error.message); return null; }
     goneOffline();
@@ -286,8 +289,8 @@ export async function studentAccountStatus(id){
 }
 
 /** Signs in, or sets the first password. Resolves to { student } or { error, ... }; keeps the token on success. */
-export async function studentSignIn(id, password, { name = null, campus = null } = {}){
-  const { data, error } = await sb.rpc('student_sign_in', { p_id: id, p_password: password, p_name: name, p_campus: campus });
+export async function studentSignIn(id, password, { name = null, campus = null, code = null } = {}){
+  const { data, error } = await sb.rpc('student_sign_in', { p_id: id, p_password: password, p_name: name, p_campus: campus, ...(state.caps.v9 ? { p_code: code } : {}) });
   if(error) throw error;
   if(data.token) setToken(id, data.token);
   return data;
@@ -300,9 +303,11 @@ export async function studentSignOut(id){
   if(token && !state.offline) await sb.rpc('student_sign_out', { p_token: token }).catch(()=>{});
 }
 
+/** Clears a student's password. Resolves to the one-time code to give them ('' before migration 009). */
 export async function resetStudentPassword(id){
-  const { error } = await sb.rpc('reset_student_password', { p_id: id });
+  const { data, error } = await sb.rpc(state.caps.v9 ? 'issue_student_code' : 'reset_student_password', { p_id: id });
   if(error) throw error;
+  return state.caps.v9 ? data : '';
 }
 
 /** The server no longer accepts this device's token: back to the sign-in screen. */

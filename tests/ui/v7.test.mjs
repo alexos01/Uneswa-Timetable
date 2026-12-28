@@ -144,7 +144,7 @@ test('moodle: a saved .ics file works without the sync function, and a sync prob
   await page.waitForFunction(()=>/did not accept that link/.test(document.querySelector('#toast').textContent));
   await page.setInputFiles('#mdFile', { name:'icalexport.ics', mimeType:'text/calendar', buffer:Buffer.from(feed()) });
   await page.waitForFunction(()=>window.__FAKE_TABLES__.students[0].tasks.length === 1);
-  assert.match(await page.textContent('#toast'), /Imported from Moodle: 1 new deadline, 1 event/);
+  await page.waitForFunction(()=>/Imported from Moodle: 1 new deadline, 1 event/.test(document.querySelector('#toast').textContent)); // shown just after the save
   assert.deepEqual(errors, []);
 });
 

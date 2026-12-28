@@ -41,11 +41,9 @@ async function connect(studentId, { behind = false } = {}){
     state.gateNotice = signedOut.hadToken ? GATE_NOTICE.signedOut : GATE_NOTICE.passwords;
     try{ localStorage.removeItem('uneswa_last_student'); }catch{}
   }
-  if(behind){
-    const local = state.currentStudent;
-    if(state.currentStudentId !== studentId) student = null;
-    else if(student && local && (local.updated_at||'') > (student.updated_at||'')) student = local;
-  }
+  const local = state.currentStudent;
+  if(behind && state.currentStudentId !== studentId) student = null;
+  else if(student && local && local.id === student.id && (local.updated_at||'') > (student.updated_at||'')) student = local; // changed again while this was loading
   if(student && state.caps.campuses && student.campus_id) state.campusId = student.campus_id;
   await loadAll();
   if(student){
@@ -64,6 +62,7 @@ async function connect(studentId, { behind = false } = {}){
   }
   firstLoadDone = true;
   state.offline = false;
+  if(state.pendingSync) await flushOutbox(sb); // changes made while this was loading
   subscribeRealtime();
 }
 

@@ -23,6 +23,7 @@ export async function loadStudentsList(){
 export function renderAdminStudents(){
   const card=document.createElement('div'); card.className='card';
   card.innerHTML = `<h2><span class="htitle">Registered students</span> <span class="pill">${state.students.length}</span></h2>
+    <div id="stuCode"></div>
     <div class="field"><label>Search by name or student number</label><input id="stuSearch" value="${esc(state.studentSearch)}"></div>
     <div class="tablewrap"><table class="admintbl"><thead><tr>
       <th>ID</th><th>Name</th><th>Course</th><th>Modules</th><th>Updated</th><th></th>
@@ -43,8 +44,8 @@ export function renderAdminStudents(){
     card.querySelectorAll('[data-reset]').forEach(b=>{
       b.onclick = async ()=>{
         const id = b.getAttribute('data-reset');
-        if(!confirm(`Reset the password for ${id}? They are signed out everywhere and choose a new password the next time they open the app.`)) return;
-        try{ await resetStudentPassword(id); toast(`Password reset for ${id}`); }
+        if(!confirm(`Reset the password for ${id}? They are signed out everywhere${state.caps.v9 ? ', and you get a one-time code to give them' : ' and choose a new password the next time they open the app'}.`)) return;
+        try{ const code = await resetStudentPassword(id); if(code) state.studentCode = { id, code }; showCode(); toast(`Password reset for ${id}`); }
         catch(err){ toast('Could not reset: '+err.message); }
       };
     });
@@ -56,6 +57,13 @@ export function renderAdminStudents(){
         refresh(); renderEditPanel();
       };
     });
+  }
+  // Kept until the admin closes it: the code can't be read again, only replaced.
+  function showCode(){
+    const c = state.studentCode, el = card.querySelector('#stuCode');
+    el.innerHTML = c ? `<div class="infobox" role="status">One-time code for <b>${esc(c.id)}</b>: <b class="onecode" style="font-size:1.3em;letter-spacing:.08em;">${esc(c.code)}</b><br>Check who you are talking to, then give it to the student. They need it to choose a password. It works once, for 7 days, and is not shown again.
+      <div style="margin-top:8px;"><button class="btn small secondary" id="stuCodeDone">Done</button></div></div>` : '';
+    el.querySelector('#stuCodeDone')?.addEventListener('click', ()=>{ state.studentCode = null; showCode(); });
   }
   function renderEditPanel(){
     const w = card.querySelector('#stuEditWrap');
@@ -102,7 +110,7 @@ export function renderAdminStudents(){
     document.getElementById('editName').onchange = async e=>{ s.name=e.target.value; await sb.from('students').update({name:s.name}).eq('id', s.id); refresh(); };
     document.getElementById('closeEditBtn').onclick = ()=>{ state.editingStudentId=null; renderEditPanel(); };
   }
-  refresh(); renderEditPanel();
+  refresh(); renderEditPanel(); showCode();
   afterInsert(()=>{ card.querySelector('#stuSearch').oninput = e=>{ state.studentSearch=e.target.value; refresh(); }; });
   return card;
 }
