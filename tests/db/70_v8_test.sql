@@ -17,7 +17,9 @@ select public.t_expect('another campus admin cannot change it', :ladmin, $q$upda
 select public.t_expect('a lecturer cannot set a scale', :lect, $q$insert into public.grading_scales (campus_id, bands) values ('luyengo', '[{"min":50,"point":1},{"min":0,"point":0}]')$q$, 'error:42501');
 select public.t_expect('anyone reads the scale', null, $q$select 1 from public.grading_scales$q$, 'rows:1');
 
--- Module schemes.
+-- Module schemes. 20 ends by removing the class rep, so add them back first.
+select public.t_expect('the class rep is added again', :kadmin, $q$select public.grant_staff_role('rep@uneswa.test','class_rep','kwaluseni','Rep One')$q$, 'rows:1');
+insert into public.lecturer_modules values ('00000000-0000-0000-0000-00000000000f','kwaluseni','CSC111') on conflict do nothing;
 select public.t_expect('the class rep sets the CSC111 scheme first', :rep,
   $q$insert into public.module_grading (campus_id, code, credits, weights) values ('kwaluseni', 'CSC111', 12, '{"assignment":40,"exam":60}')$q$, 'rows:1');
 select public.t_expect('it is stamped as the class rep''s', null, $q$select 1 from public.module_grading where code = 'CSC111' and set_by_role = 'class_rep'$q$, 'rows:1');

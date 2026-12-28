@@ -74,8 +74,10 @@ select public.t_expect('the author adds a module with its lecturer', :lect,
   $q$insert into public.modules (code, day, start_time, end_time, venue, campus_id, programme_id, lecturer) select 'DEB101', 'Friday', '16:00', '16:50', 'G.005', 'kwaluseni', id, 'Mr S. Nkosi' from public.programmes where name = 'Debate Society'$q$, 'rows:1');
 select public.t_expect('the author cannot add to a degree programme', :lect,
   $q$insert into public.modules (code, day, start_time, campus_id, programme_id, lecturer) select 'DEB101', 'Friday', '16:00', 'kwaluseni', id, 'Mr S. Nkosi' from public.programmes where name = 'Bachelor of Science'$q$, 'error:42501');
+-- The group's id is looked up first: this account can't see the group, so selecting it here would insert nothing and test nothing.
+select id as debate_id from public.programmes where name = 'Debate Society' \gset
 select public.t_expect('another account cannot add to the group', :nobody,
-  $q$insert into public.modules (code, day, start_time, campus_id, programme_id, lecturer) select 'DEB102', 'Friday', '17:00', 'kwaluseni', id, 'x' from public.programmes where name = 'Debate Society'$q$, 'error:42501');
+  format($q$insert into public.modules (code, day, start_time, campus_id, programme_id, lecturer) values ('DEB102', 'Friday', '17:00', 'kwaluseni', %L, 'x')$q$, :'debate_id'), 'error:42501');
 select public.t_expect('degree modules need no lecturer', :kadmin,
   $q$insert into public.modules (code, day, start_time, campus_id, programme_id) select 'BSC999', 'Monday', '08:00', 'kwaluseni', id from public.programmes where name = 'Bachelor of Science'$q$, 'rows:1');
 select public.t_expect('the lecturer cannot be cleared later', :kadmin,
@@ -110,13 +112,19 @@ do $$ begin
 end $$;
 
 -- 3. Study plan
+-- Since 004 a student saves through student_save() with a token. 30 ends signed out, so sign in again (60 uses this token too).
+update public.t_tokens set token = public.student_sign_in('202300001', 'secret1') ->> 'token' where who = 'new';
 select public.t_expect('a student saves a study plan', null,
-  $q$update public.students set study_plan = '[{"id":"a","title":"Revise CSC111","day":"Monday","start":"18:00","end":"19:30"}]' where id = '202100123'$q$, 'rows:1');
-select public.t_expect('a study plan must be a list', null, $q$update public.students set study_plan = '{"a":1}' where id = '202100123'$q$, 'error:23514');
-select public.t_expect('a study plan holds at most 200 blocks', null,
-  $q$update public.students set study_plan = (select jsonb_agg(jsonb_build_object('i', g)) from generate_series(1, 201) g) where id = '202100123'$q$, 'error:23514');
+  $q$select 1 where jsonb_array_length(public.student_save((select token from public.t_tokens where who='new'), '{"id":"202300001","study_plan":[{"id":"a","title":"Revise CSC111","day":"Monday","start":"18:00","end":"19:30"}]}') #> '{student,study_plan}') = 1$q$, 'rows:1');
+select public.t_expect('a study plan that is not a list is ignored', null,
+  $q$select 1 where jsonb_array_length(public.student_save((select token from public.t_tokens where who='new'), '{"id":"202300001","study_plan":{"a":1}}') #> '{student,study_plan}') = 1$q$, 'rows:1');
+select public.t_expect('a student cannot save more than 200 blocks', null,
+  $q$select public.student_save((select token from public.t_tokens where who='new'), jsonb_build_object('id', '202300001', 'study_plan', (select jsonb_agg(g) from generate_series(1, 201) g)))$q$, 'error:22023');
+select public.t_expect('the table itself refuses a plan that is not a list', :kadmin, $q$update public.students set study_plan = '{"a":1}' where id = '202100900'$q$, 'error:23514');
+select public.t_expect('the table itself refuses more than 200 blocks', :kadmin,
+  $q$update public.students set study_plan = (select jsonb_agg(jsonb_build_object('i', g)) from generate_series(1, 201) g) where id = '202100900'$q$, 'error:23514');
 do $$ begin
-  if (select jsonb_array_length(study_plan) from public.students where id = '202100123') <> 1 then raise exception 'FAIL study plan not kept'; end if;
+  if (select jsonb_array_length(study_plan) from public.students where id = '202300001') is distinct from 1 then raise exception 'FAIL study plan not kept'; end if;
   raise notice 'ok  study plan kept';
 end $$;
 
