@@ -43,7 +43,7 @@ test('grades: add results, see averages per subject and overall, delete one', as
   await page.waitForFunction(()=>document.querySelectorAll('#grList [data-grade]').length === 2);
   assert.match(await page.textContent('#gradesCard .statrow'), /70%[\s\S]*Average/);
   assert.match(await page.textContent('[data-subject=CSC111]'), /70%/);
-  assert.match(await page.textContent('#gradesCard'), /rough estimate on a generic 4\.0 scale/);
+  assert.match(await page.textContent('#gradesCard'), /GPA out of 6 on the UNESWA scale/);
   assert.equal((await tables(page)).students[0].extras.grades.length, 2);
   await page.click('[data-delgrade]');
   await page.waitForFunction(()=>window.__FAKE_TABLES__.students[0].extras.grades.length === 1);

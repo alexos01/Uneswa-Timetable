@@ -94,8 +94,8 @@ test('grades: validation, per-subject and overall averages, weights, trend, esti
   assert.deepEqual(s.map(x=>[x.code, x.count, x.average, x.best, x.worst]), [['CSC111', 2, 65, 80, 60], ['MAT111', 1, 90, 90, 90]]);
   assert.equal(overallAverage(g), 77.5);
   assert.equal(overallAverage([]), 0);
-  assert.equal(gradePoint(81), 4); assert.equal(gradePoint(50), 2); assert.equal(gradePoint(10), 0);
-  assert.equal(gpaEstimate(g), 3.5);
+  assert.equal(gradePoint(81), 5); assert.equal(gradePoint(50), 2); assert.equal(gradePoint(10), 0);
+  assert.equal(gpaEstimate(g), 4.75);
   assert.equal(removeGrade(g, 'a').length, 2);
   const many = [10, 20, 30, 60, 70, 80].map((n, i)=>({ id:'x' + i, code:'A', title:'t', score:n, outOf:100, weight:1, date:`2026-0${i + 1}-01` }));
   assert.equal(trend(many), 'up'); assert.equal(trend(many.slice().reverse().map((x, i)=>({ ...x, date:many[i].date }))), 'down'); assert.equal(trend(many.slice(0, 3)), '');

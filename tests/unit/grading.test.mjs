@@ -16,13 +16,13 @@ test('a scheme weights each kind of work; kinds with no marks yet are left out f
 
 test('GPA uses the scale and weights modules by credits', ()=>{
   const grades = [g('A', 'exam', 85), g('B', 'exam', 52)];
-  assert.equal(gpaEstimate(grades), 3, 'generic scale, equal credits: (4 + 2) / 2');
-  assert.equal(gpaEstimate(grades, { schemes:{ A:{ credits:24 }, B:{ credits:8 } } }), 3.5, '(4×24 + 2×8) / 32');
-  assert.equal(gpaEstimate(grades, { schemes:{ A:{ credits:12 }, B:{ credits:null } } }), 3, 'no credits set: counts as the average of the others');
+  assert.equal(gpaEstimate(grades), 3.75, 'the UNESWA scale, equal credits');
+  assert.equal(gpaEstimate(grades, { schemes:{ A:{ credits:24 }, B:{ credits:8 } } }), 4.63, 'weighted by credits');
+  assert.equal(gpaEstimate(grades, { schemes:{ A:{ credits:12 }, B:{ credits:null } } }), 3.75, 'no credits set: counts as the average of the others');
   const five = [{ min:70, point:5, letter:'A' }, { min:50, point:3, letter:'C' }, { min:0, point:0, letter:'F' }];
   assert.equal(gpaEstimate(grades, { scale:five }), 4);
   assert.equal(bandFor(52, five).letter, 'C');
-  assert.equal(gradePoint(81), 4); assert.equal(gradePoint(39), 0);
+  assert.equal(gradePoint(81), 5); assert.equal(gradePoint(34), 0);
   assert.deepEqual(subjectStats(grades, { A:{ weights:{ exam:100 } } }).map(s=>s.average), [85, 52]);
 });
 
@@ -45,7 +45,7 @@ test('staff schemes and the campus scale win over the student’s own', ()=>{
   assert.equal(s.MAT111.source, 'own'); assert.equal(s.PHY101.source, 'none');
   assert.equal(effectiveScale({ bands:[{ min:0, point:0 }, { min:50, point:5 }] }, DEFAULT_SCALE).source, 'staff');
   assert.equal(effectiveScale(null, DEFAULT_SCALE).source, 'own');
-  assert.equal(effectiveScale(null, null).source, 'none');
+  assert.equal(effectiveScale(null, null).source, 'calendar');
 });
 
 test('a class rep cannot overrule a lecturer or admin; lecturers and admins can overrule each other', ()=>{
