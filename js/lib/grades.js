@@ -86,11 +86,15 @@ export const bandFor = (pct, scale = DEFAULT_SCALE)=>byMin(scale).find(b=>pct >=
 export const gradePoint = (pct, scale = DEFAULT_SCALE)=>bandFor(pct, scale).point;
 export const maxPoint = (scale = DEFAULT_SCALE)=>Math.max(...scale.map(b=>b.point));
 
-/** GPA: each subject's grade point, weighted by its credits (1 when not set). */
+/** GPA: each subject's grade point, weighted by its credits. A subject with no credits set counts as the
+    average of those that have them, so it is neither ignored nor dominant; with none set, all count the same. */
 export function gpaEstimate(grades, { scale = DEFAULT_SCALE, schemes = {} } = {}){
   const s = subjectStats(grades, schemes);
+  const creditsOf = x=>Number(schemes[x.code]?.credits) || 0;
+  const known = s.map(creditsOf).filter(c=>c > 0);
+  const typical = known.length ? known.reduce((a, b)=>a + b, 0) / known.length : 1;
   let pts = 0, cr = 0;
-  for(const x of s){ const c = Number(schemes[x.code]?.credits) || 1; pts += gradePoint(x.average, scale) * c; cr += c; }
+  for(const x of s){ const c = creditsOf(x) || typical; pts += gradePoint(x.average, scale) * c; cr += c; }
   return cr ? Math.round(pts / cr * 100) / 100 : 0;
 }
 

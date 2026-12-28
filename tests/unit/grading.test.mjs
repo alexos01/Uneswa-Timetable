@@ -18,6 +18,7 @@ test('GPA uses the scale and weights modules by credits', ()=>{
   const grades = [g('A', 'exam', 85), g('B', 'exam', 52)];
   assert.equal(gpaEstimate(grades), 3, 'generic scale, equal credits: (4 + 2) / 2');
   assert.equal(gpaEstimate(grades, { schemes:{ A:{ credits:24 }, B:{ credits:8 } } }), 3.5, '(4×24 + 2×8) / 32');
+  assert.equal(gpaEstimate(grades, { schemes:{ A:{ credits:12 }, B:{ credits:null } } }), 3, 'no credits set: counts as the average of the others');
   const five = [{ min:70, point:5, letter:'A' }, { min:50, point:3, letter:'C' }, { min:0, point:0, letter:'F' }];
   assert.equal(gpaEstimate(grades, { scale:five }), 4);
   assert.equal(bandFor(52, five).letter, 'C');

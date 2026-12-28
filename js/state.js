@@ -3,7 +3,7 @@ import { publicModules } from './lib/levels.js';
 /* App state */
 export const state = {
   faculties:[], programmes:[], modules:[], exams:[],
-  meta:{semester:"Not set yet", updated_at:null, semester_version:1},
+  meta:{semester:"Not set yet", updated_at:null, semester_version:null},
   caps:{ campuses:false, notices:false, v3:false, v4:false, v5:false, v6:false, v7:false }, campuses:[], campusId:'',
   session:null, staff:null, announcements:[], notices:[], documents:[], gradingScale:null, moduleGrading:[], loadedAt:null, lastSyncedAt:null, offline:false, syncing:false, pendingSync:0, gateNotice:null,
   currentStudentId:null, currentStudent:null, resetNotice:false,

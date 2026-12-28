@@ -113,6 +113,8 @@ export async function loadAll(){
     settingsQuery
   ]);
   if(f.error || p.error) throw (f.error || p.error);
+  // Never guess the semester when its request fails: a wrong version looks like a new semester and clears modules.
+  if(s.error && s.error.code !== 'PGRST116') throw s.error; // PGRST116: there is no settings row yet
   state.faculties = f.data || [];
   state.programmes = p.data || [];
   state.modules = m || [];
@@ -151,9 +153,11 @@ export async function loadGrading(){
 /** Switches the loaded campus (reloads data only if it changed). */
 export async function ensureCampus(id){
   if(!state.caps.campuses || !id || id===state.campusId) return false;
+  const previous = state.campusId;
   state.campusId = id;
   state.pickLevel = ''; state.pickFaculty = ''; state.pickProgramme = ''; state.pickYear = ''; state.pickSubject = '';
-  await loadAll();
+  try{ await loadAll(); }
+  catch(err){ state.campusId = previous; throw err; } // so trying again loads it, rather than using the other campus's data
   return true;
 }
 
@@ -190,7 +194,8 @@ export async function refreshAndRender(){
 }
 
 export function checkSemesterReset(student){
-  const cur = state.meta.semester_version || 1;
+  const cur = state.meta.semester_version;
+  if(cur == null) return false; // not loaded yet: unknown is not a new semester
   if(student.semester_version !== cur){
     student.history = student.history || [];
     if(student.module_ids && student.module_ids.length){

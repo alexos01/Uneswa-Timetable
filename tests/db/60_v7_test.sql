@@ -2,7 +2,7 @@
 -- Runs after 30 (which leaves a signed-in student 202300001 in t_tokens) and reuses t_expect().
 \set ON_ERROR_STOP on
 
-select public.t_expect('schema version is 7', null, $q$select 1 where public.app_schema_version() = 7$q$, 'rows:1');
+select public.t_expect('schema version is 7 or later', null, $q$select 1 where public.app_schema_version() >= 7$q$, 'rows:1');
 select public.t_expect('a student saves extras', null,
   $q$select 1 where public.student_save((select token from public.t_tokens where who='new'), '{"id":"202300001","extras":{"grades":[{"id":"g1","score":70}]}}') #>> '{student,extras,grades,0,score}' = '70'$q$, 'rows:1');
 select public.t_expect('a save that leaves extras out keeps them', null,

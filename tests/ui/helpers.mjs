@@ -28,7 +28,7 @@ function chromiumPath(){
 }
 
 export async function launch(){
-  return chromium.launch({ executablePath: chromiumPath(), args:['--no-sandbox'] });
+  return chromium.launch({ executablePath: chromiumPath(), args:['--no-sandbox', '--no-proxy-server'] });
 }
 
 /** Opens the app with a seeded fake backend. Returns { page, errors }.
