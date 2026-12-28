@@ -15,7 +15,7 @@ import { templateHeader, toCsv } from '../lib/csv.js';
 import { render, renderStatus } from '../render.js';
 import { browsableModules, facName, moduleYear, progName, state, yearLabel } from '../state.js';
 import { KIND_LABEL, LEVELS, OTHER_GROUPS, facultyChoices, isGroup, kindOf, levelCounts, programmesFor } from '../lib/levels.js';
-import { esc, toast } from '../util.js';
+import { afterInsert, esc, toast } from '../util.js';
 import { renderStudyPlan } from './study-plan.js';
 import { renderPlanner } from './planner.js';
 import { renderLanding } from './landing.js';
@@ -136,7 +136,7 @@ function renderPasswordGate(){
       ${step.status === 'password' ? '<span class="muted">Forgot it? Your campus admin can reset it.</span>' : `<span class="muted">At least ${MIN_PASSWORD} characters.</span>`}</div>`
       : '<div class="muted" style="margin-top:10px;">Your module choices are saved to your student number, behind a password you choose.</div>'}
   </form>`;
-  setTimeout(()=>{
+  afterInsert(()=>{
     const q = id=>wrap.querySelector(id);
     const btn = q('#gateGo');
     const fail = msg=>{ const e = q('#gateError'); e.textContent = msg; e.hidden = false; btn.disabled = false; };
@@ -224,7 +224,7 @@ function renderPasswordGate(){
         fail('Could not sign in: '+err.message);
       }
     };
-  },0);
+  });
   return wrap;
 }
 
@@ -239,7 +239,7 @@ export function renderStudentGate(){
     <button class="btn terracotta" id="gateGo" style="width:100%;">Continue</button>
     <div class="muted" style="margin-top:10px;">Your module choices are saved to your student number so you can pick up where you left off.</div>
   </div>`;
-  setTimeout(()=>{
+  afterInsert(()=>{
     document.getElementById('gateGo').onclick = async ()=>{
       const id = document.getElementById('gateId').value.trim();
       const name = document.getElementById('gateName').value.trim();
@@ -269,7 +269,7 @@ export function renderStudentGate(){
       document.dispatchEvent(new CustomEvent('timetable:changed'));
       render();
     };
-  },0);
+  });
   return wrap;
 }
 
@@ -291,7 +291,7 @@ function renderAddRole(){
     <div class="gatewrap" id="roleGate"></div>
     <p style="text-align:center;"><button class="btn secondary" id="roleCancel">Cancel</button></p>`;
   wrap.querySelector('#roleGate').appendChild(renderPasswordGate());
-  setTimeout(()=>{ wrap.querySelector('#roleCancel').onclick = ()=>{ state.addingRole = false; render(); }; }, 0);
+  afterInsert(()=>{ wrap.querySelector('#roleCancel').onclick = ()=>{ state.addingRole = false; render(); }; });
   return wrap;
 }
 
@@ -308,7 +308,7 @@ export function renderStudent(){
     n.innerHTML = `<span>A new semester has started (${esc(state.meta.semester)}), so your module list was cleared. Choose your modules again.</span>
       <button class="btn small secondary" id="dismissNotice">Got it</button>`;
     wrap.appendChild(n);
-    setTimeout(()=>{ document.getElementById('dismissNotice').onclick=()=>{ state.resetNotice=false; render(); }; },0);
+    afterInsert(()=>{ document.getElementById('dismissNotice').onclick=()=>{ state.resetNotice=false; render(); }; });
   }
 
   const who = document.createElement('div'); who.className = 'whobar';
@@ -396,7 +396,7 @@ function modulesPage(student){
   grid2.appendChild(right);
   page.appendChild(grid2);
 
-  setTimeout(()=>{
+  afterInsert(()=>{
     if(!page.isConnected) return; // already replaced, e.g. the student was signed out meanwhile
     const facSel = document.getElementById('facSel');
     const progSel = document.getElementById('progSel');
@@ -443,7 +443,7 @@ function modulesPage(student){
     document.getElementById('modSearch').oninput = e=>renderSearchList(student, e.target.value);
     document.getElementById('searchAll').onchange = e=>{ state.searchAllCourses = e.target.checked; renderSearchList(student, state.searchQuery); };
     if(state.searchQuery) renderSearchList(student, state.searchQuery);
-  },0);
+  });
   return page;
 }
 
@@ -628,10 +628,10 @@ export function renderWeekGrid(student){
   if(mods.length===0){ card.appendChild(Object.assign(document.createElement('div'),{className:'empty-state',textContent:'Your week fills in as you add modules.'})); return card; }
   const colors = colorsFor(mods.map(m=>m.code));
   card.appendChild(renderPlanner({ student, classes:mods, exams:myExams(student), tasks:state.caps.v5 ? (student.tasks || []) : [], studyEnabled:state.caps.v5, external:state.caps.v7 ? moodleOf(student).events : [], rotation:state.caps.v7 ? rotationOf(student) : null, colors }));
-  setTimeout(()=>{
+  afterInsert(()=>{
     document.getElementById('exportPdfBtn').onclick = ()=>exportPdf(student);
     document.getElementById('exportIcsBtn').onclick = ()=>exportCalendar(student);
-  },0);
+  });
   return card;
 }
 

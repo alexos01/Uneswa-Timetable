@@ -1,6 +1,6 @@
 import { sb, withCampus, scoped } from '../db.js';
 import { facName, progName, state } from '../state.js';
-import { esc, toast } from '../util.js';
+import { afterInsert, esc, toast } from '../util.js';
 import { parseCsv, templateHeader, timetableRows, toCsv } from '../lib/csv.js';
 import { saveText } from '../platform.js';
 
@@ -118,7 +118,7 @@ export function renderAdminEntries(kind){
   }
   refreshRows();
 
-  setTimeout(()=>{
+  afterInsert(()=>{
     const statusEl = card.querySelector('#importStatus');
     const btn = card.querySelector('#importBtn');
     const deleteAllBtn = card.querySelector('#deleteAllBtn');
@@ -182,6 +182,6 @@ export function renderAdminEntries(kind){
       }
       btn.disabled = false;
     };
-  },0);
+  });
   return card;
 }

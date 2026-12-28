@@ -1,7 +1,7 @@
 import { sb } from '../db.js';
 import { render } from '../render.js';
 import { progName, state, yearLabel } from '../state.js';
-import { esc, toast } from '../util.js';
+import { afterInsert, esc, toast } from '../util.js';
 import { repCourses } from '../lib/announcements.js';
 import { announcementCard, sortAnnouncements } from './announcements.js';
 import { renderTeachingSpace } from './lecturer.js';
@@ -23,7 +23,7 @@ function renderCourseAnnouncementForm(codes){
     <div class="field"><label for="caTitle">Title</label><input id="caTitle" maxlength="140" placeholder="e.g. Class meeting on Friday"></div>
     <div class="field"><label for="caBody">Message</label><textarea id="caBody" maxlength="4000" style="min-height:90px;font-family:inherit;font-size:14px;"></textarea></div>
     <button class="btn terracotta" id="caPost" ${courses.length?'':'disabled'}>Post to class</button>`;
-  setTimeout(()=>{
+  afterInsert(()=>{
     const q = id=>card.querySelector(id);
     const fillYears = ()=>{
       const c = courses.find(x=>x.programme_id===q('#caCourse').value);
@@ -49,7 +49,7 @@ function renderCourseAnnouncementForm(codes){
       toast('Posted to your class');
       render();
     };
-  },0);
+  });
   return card;
 }
 

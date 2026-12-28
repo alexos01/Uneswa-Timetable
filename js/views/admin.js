@@ -2,7 +2,7 @@ import { renderAiImport } from '../ai-import.js';
 import { sb, withCampus, ensureCampus, isSuperAdmin } from '../db.js';
 import { render } from '../render.js';
 import { programmesInFaculty, state } from '../state.js';
-import { esc, toast } from '../util.js';
+import { afterInsert, esc, toast } from '../util.js';
 import { renderAdminEntries } from './admin-entries.js';
 import { renderAdminSettings } from './admin-settings.js';
 import { loadStudentsList, renderAdminStudents } from './admin-students.js';
@@ -41,7 +41,7 @@ export function renderAdmin(){
   </div>
   <div id="adminBody"></div>`;
 
-  setTimeout(async ()=>{
+  afterInsert(async ()=>{
     wrap.querySelectorAll('.admintabs button').forEach(b=>{ b.onclick=()=>{ state.adminTab=b.getAttribute('data-t'); render(); }; });
     document.getElementById('signOutBtn').onclick = signOut;
     const cs = document.getElementById('adminCampusSel');
@@ -60,7 +60,7 @@ export function renderAdmin(){
     else if(state.adminTab==='students'){ await loadStudentsList(); body.appendChild(renderAdminStudents()); }
     else if(state.adminTab==='staffmgmt') body.appendChild(await renderAdminStaff());
     else body.appendChild(renderAdminSettings());
-  },0);
+  });
   return wrap;
 }
 
@@ -123,7 +123,7 @@ export function renderAdminFaculties(){
     });
   }
   refreshFac(); refreshProg();
-  setTimeout(()=>{
+  afterInsert(()=>{
     card.querySelector('#addFacBtn').onclick = async ()=>{
       const name = card.querySelector('#newFacName').value.trim();
       if(!name){ toast('Enter a faculty name'); return; }
@@ -137,6 +137,6 @@ export function renderAdminFaculties(){
       const { error } = await sb.from('programmes').insert(withCampus({name, faculty_id}));
       if(error) toast(error.message); else { toast('Course added'); card.querySelector('#newProgName').value=''; }
     };
-  },0);
+  });
   return card;
 }

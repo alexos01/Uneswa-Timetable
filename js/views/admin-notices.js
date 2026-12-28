@@ -1,7 +1,7 @@
 import { sb, campusName, isSuperAdmin } from '../db.js';
 import { render } from '../render.js';
 import { state } from '../state.js';
-import { esc, toast } from '../util.js';
+import { afterInsert, esc, toast } from '../util.js';
 import { renderNoticeForm, renderNoticeList } from './notices.js';
 import { announcementCard, sortAnnouncements } from './announcements.js';
 
@@ -33,7 +33,7 @@ function renderAnnouncementForm(){
     </div>
     <label class="row" style="font-size:13px;margin-bottom:10px;"><input type="checkbox" id="anPinned"> Pin to the top</label>
     <button class="btn terracotta" id="anPost">Publish announcement</button>`;
-  setTimeout(()=>{
+  afterInsert(()=>{
     card.querySelector('#anPost').onclick = async ()=>{
       const title = card.querySelector('#anTitle').value.trim();
       if(!title){ toast('Give the announcement a title'); return; }
@@ -53,7 +53,7 @@ function renderAnnouncementForm(){
       toast('Announcement published');
       render();
     };
-  },0);
+  });
   return card;
 }
 

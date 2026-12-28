@@ -1,7 +1,7 @@
 import { DAYS } from '../config.js';
 import { fetchAllRows, resetStudentPassword, sb } from '../db.js';
 import { progName, state } from '../state.js';
-import { esc, toast } from '../util.js';
+import { afterInsert, esc, toast } from '../util.js';
 import { coursesOfStudent } from '../lib/modules.js';
 import { groupModulesByCode } from './student.js';
 
@@ -103,6 +103,6 @@ export function renderAdminStudents(){
     document.getElementById('closeEditBtn').onclick = ()=>{ state.editingStudentId=null; renderEditPanel(); };
   }
   refresh(); renderEditPanel();
-  setTimeout(()=>{ card.querySelector('#stuSearch').oninput = e=>{ state.studentSearch=e.target.value; refresh(); }; },0);
+  afterInsert(()=>{ card.querySelector('#stuSearch').oninput = e=>{ state.studentSearch=e.target.value; refresh(); }; });
   return card;
 }
