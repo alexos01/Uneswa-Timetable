@@ -134,3 +134,12 @@ export function v9Seed(){
   s.tables.grading_scales = []; s.tables.module_grading = [];
   return s;
 }
+
+/** After migration 010: the school register, switched off. */
+export function v10Seed(){
+  const s = v9Seed();
+  s.schemaVersion = 10;
+  s.tables.school_register = [];
+  s.tables.school_access = { enforced:false, proof_label:'National ID number' };
+  return s;
+}

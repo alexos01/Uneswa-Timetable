@@ -1,6 +1,6 @@
 import { appBase } from '../lib/site.js';
 import { findItButton, campusGuideButton } from './directions.js';
-import { sb, checkSemesterReset, fetchStudent, saveStudent, ensureCampus, goneOffline, studentAccountStatus, studentSignIn, studentSignOut } from '../db.js';
+import { sb, checkSemesterReset, fetchStudent, saveStudent, ensureCampus, goneOffline, studentGate, studentSignIn, studentSignOut } from '../db.js';
 import { getToken } from '../student-token.js';
 import { afterSignIn, renderVerifyEmail } from './staff.js';
 import { cachedStudent } from '../cache.js';
@@ -86,6 +86,7 @@ let gateDraft = ''; // what was typed in the box, kept when the switch is flippe
 const MIN_PASSWORD = 6;
 const STUDENT_ID = /^[0-9A-Za-z]{4,20}$/;
 
+const NOT_REGISTERED = 'This number is not on the university\'s list of registered students. Check it, or ask your campus admin.';
 function signInError(r){
   if(r.error === 'wrong_password') return `Wrong password. ${r.attempts_left} more ${r.attempts_left===1?'try':'tries'} before this number is locked for 15 minutes.`;
   if(r.error === 'locked') return `Too many wrong passwords. Try again after ${new Date(r.until).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}.`;
@@ -93,6 +94,11 @@ function signInError(r){
   if(r.error === 'wrong_code') return `That code is not right. ${r.attempts_left} more ${r.attempts_left===1?'try':'tries'} before a 15 minute wait.`;
   if(r.error === 'code_locked') return `Too many wrong codes. Try again after ${new Date(r.until).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}.`;
   if(r.error === 'code_expired') return 'There is no working code for this number. Ask your campus admin for a new one.';
+  if(r.error === 'not_registered') return NOT_REGISTERED;
+  if(r.error === 'ask_admin') return 'The university has no private detail for this number. Ask your campus admin for a one-time code.';
+  if(r.error === 'proof_required') return `To check this number is yours, enter your ${r.label}. You are only asked once.`;
+  if(r.error === 'wrong_proof') return `That does not match the university's records. ${r.attempts_left} more ${r.attempts_left===1?'try':'tries'} before a 15 minute wait.`;
+  if(r.error === 'proof_locked') return `Too many wrong tries. Try again after ${new Date(r.until).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}.`;
   if(r.error === 'short_password') return `Passwords need at least ${MIN_PASSWORD} characters.`;
   if(r.error === 'bad_id') return 'Check your student number.';
   return 'Something went wrong. Try again.';
@@ -134,6 +140,7 @@ function renderPasswordGate(){
         ${needsCode ? '<div class="field"><label for="gateCode">One-time code</label><input id="gateCode" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="e.g. ABCD-2345"></div>' : ''}
         <div class="field"><label for="gatePass">${choosing ? 'Choose a password' : 'Password'}</label><input id="gatePass" type="password" autocomplete="${choosing ? 'new-password' : 'current-password'}"></div>
         ${choosing ? '<div class="field"><label for="gatePass2">Type it again</label><input id="gatePass2" type="password" autocomplete="new-password"></div>' : ''}
+        <div class="field" id="proofBox" ${step.proof ? '' : 'hidden'}><label for="gateProof">${esc(step.proof || '')}</label><input id="gateProof" autocomplete="off" spellcheck="false"></div>
         <label class="showpass"><input type="checkbox" id="gateShow"> Show password</label>
         ${choosing ? termsLabel('gateTerms') : ''}`}
     <div id="gateError" class="warnbox" hidden></div>
@@ -209,7 +216,11 @@ function renderPasswordGate(){
           if(!cached) return fail("You're offline. Connect to the internet to sign in.");
           return enterTimetable(cached);
         }
-        try{ gateStep = { id, status: await studentAccountStatus(id), campus }; render(); }
+        try{
+          const gate = await studentGate(id);
+          if(gate.status === 'not_registered') return fail(NOT_REGISTERED);
+          gateStep = { id, campus, ...gate }; render();
+        }
         catch(err){
           if(isNetworkError(err)){ goneOffline(); return fail("You're offline. Connect to the internet to sign in."); }
           fail('Could not check your student number: '+err.message);
@@ -218,11 +229,16 @@ function renderPasswordGate(){
       }
       const pass = q('#gatePass').value;
       if(needsCode && !q('#gateCode').value.trim()) return fail('Enter the one-time code from your campus admin.');
+      if(step.proof && !q('#gateProof').value.trim()) return fail(`Enter your ${step.proof}.`);
       if(pass.length < MIN_PASSWORD) return fail(`Passwords need at least ${MIN_PASSWORD} characters.`);
       if(choosing && pass !== q('#gatePass2').value) return fail("The two passwords don't match.");
       if(choosing && !q('#gateTerms').checked) return fail('Please agree to the Terms and the Privacy Policy to create your account.');
       try{
-        const r = await studentSignIn(step.id, pass, { name: q('#gateName')?.value.trim() || null, campus: step.campus, code: q('#gateCode')?.value.trim() || null });
+        const r = await studentSignIn(step.id, pass, { name: q('#gateName')?.value.trim() || null, campus: step.campus, code: q('#gateCode')?.value.trim() || null, proof: q('#gateProof').value.trim() || null });
+        if(r.error === 'proof_required'){ // an account from before the school register was switched on
+          step.proof = r.label;
+          q('#proofBox label').textContent = r.label; q('#proofBox').hidden = false; q('#gateProof').focus();
+        }
         if(r.error) return fail(signInError(r));
         if(choosing) recordAcceptance();
         await enterTimetable(r.student);

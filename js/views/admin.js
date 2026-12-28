@@ -6,6 +6,7 @@ import { afterInsert, esc, toast } from '../util.js';
 import { renderAdminEntries } from './admin-entries.js';
 import { renderAdminSettings } from './admin-settings.js';
 import { loadStudentsList, renderAdminStudents } from './admin-students.js';
+import { renderAdminRegister } from './admin-register.js';
 import { renderAdminStaff } from './admin-staff.js';
 import { renderAdminNotices } from './admin-notices.js';
 import { renderAdminApprovals } from './groups.js';
@@ -57,7 +58,7 @@ export function renderAdmin(){
       if(state.caps.v6) body.appendChild(await renderAdminRequests());
       if(state.caps.v5) body.appendChild(renderAdminApprovals());
     }
-    else if(state.adminTab==='students'){ await loadStudentsList(); body.appendChild(renderAdminStudents()); }
+    else if(state.adminTab==='students'){ await loadStudentsList(); body.appendChild(renderAdminStudents()); if(state.caps.v10) body.appendChild(await renderAdminRegister()); }
     else if(state.adminTab==='staffmgmt') body.appendChild(await renderAdminStaff());
     else body.appendChild(renderAdminSettings());
   });
