@@ -38,6 +38,8 @@
       const id = String(args.p_id||'').trim(), pw = args.p_password || '', name = (args.p_name||'').trim() || null;
       if(!/^[0-9A-Za-z]{4,20}$/.test(id)) return { data:{ error:'bad_id' }, error:null };
       if(pw.length < 6 || pw.length > 72) return { data:{ error:'short_password' }, error:null };
+      const listed = v10() && access().enforced ? onList(id) : null;
+      if(v10() && access().enforced && !listed) return { data:{ error:'not_registered' }, error:null };
       const cred = creds().find(c=>c.student_id===id);
       if(cred){
         if(cred.locked_until && new Date(cred.locked_until) > new Date()) return { data:{ error:'locked', until:cred.locked_until }, error:null };
@@ -47,6 +49,7 @@
           return { data:{ error:'wrong_password', attempts_left: 5 - cred.failed_attempts }, error:null };
         }
         cred.failed_attempts = 0; cred.locked_until = null;
+        if(listed && !cred.verified_at){ const bad = proofProblem(listed, args.p_proof); if(bad) return { data:bad, error:null }; cred.verified_at = 'now'; }
       }else{
         if(v9() && ctx.tables.students.some(r=>r.id===id)){ // migration 009: an existing record needs its one-time code
           const given = String(args.p_code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -56,18 +59,19 @@
           if(c.code !== given){ c.failed_attempts++; return { data:{ error:'wrong_code', attempts_left: 5 - c.failed_attempts }, error:null }; }
           tables.student_codes = codes().filter(x=>x!==c);
         }
+        else if(listed){ const bad = proofProblem(listed, args.p_proof); if(bad) return { data:bad, error:null }; }
         if(!ctx.tables.students.some(r=>r.id===id)) ctx.tables.students.push({ id, name, campus_id: args.p_campus || 'kwaluseni', programme_id:null, module_ids:[], semester_version:1, updated_at:new Date().toISOString(), history:[] });
-        creds().push({ student_id:id, password:pw, failed_attempts:0, locked_until:null });
+        creds().push({ student_id:id, password:pw, failed_attempts:0, locked_until:null, verified_at: listed ? 'now' : null });
       }
       const row = ctx.tables.students.find(r=>r.id===id);
-      if(name) row.name = name;
+      if(listed?.full_name || name) row.name = listed?.full_name || name;
       const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), b=>b.toString(16).padStart(2,'0')).join('');
       sessions().push({ token, student_id:id });
       return { data:{ token, student: clone(row) }, error:null };
     },
     student_get(args, ctx){
       if(!v4()) return notFound('student_get');
-      const sess = sessions().find(x=>x.token===args.p_token);
+      const sess = sessions().find(x=>x.token===args.p_token && (!v10() || !access().enforced || (onList(x.student_id) && creds().some(c=>c.student_id===x.student_id && c.verified_at))));
       return { data: sess ? { student: clone(ctx.tables.students.find(r=>r.id===sess.student_id)) } : { error:'signed_out' }, error:null };
     },
     student_save(args, ctx){
@@ -96,10 +100,42 @@
     },
     issue_student_code(args, ctx){
       if(!v9()) return notFound('issue_student_code');
+      if(v10() && onList(args.p_id) && !ctx.tables.students.some(r=>r.id===args.p_id)) ctx.tables.students.push({ id:args.p_id, name:onList(args.p_id).full_name, campus_id:'kwaluseni', module_ids:[], semester_version:1, history:[] });
       const r = rpcs.reset_student_password(args, ctx);
       if(r.error) return r;
       tables.student_codes = codes().filter(c=>c.student_id!==args.p_id).concat([{ student_id:args.p_id, code:'ABCD2345', failed_attempts:0 }]);
       return { data:'ABCD-2345', error:null };
+    },
+    student_gate(args, ctx){
+      if(!v10()) return notFound('student_gate');
+      const status = rpcs.student_account_status(args, ctx).data, on = access().enforced;
+      return { data:{ status: on && !onList(args.p_id) ? 'not_registered' : status, proof: on && status==='new' ? access().proof_label : null }, error:null };
+    },
+    school_register_summary(args, ctx){
+      const active = reg().filter(r=>r.status==='active');
+      return { data:{ ...access(), active:active.length, inactive:reg().length - active.length, no_proof:active.filter(r=>!r.proof).length, updated_at:reg().length ? new Date().toISOString() : null,
+        accounts:ctx.tables.students.length, not_on_list:ctx.tables.students.filter(s=>!onList(s.id)).length }, error:null };
+    },
+    import_school_register(args, ctx){
+      const no = superOnly(ctx); if(no) return no;
+      (tables.import_sizes = tables.import_sizes || []).push(args.p_rows.length);
+      for(const r of args.p_rows){ const old = reg().find(x=>x.student_number===r.student_number); const row = { ...old, ...r, proof: cleanProof(r.proof) || old?.proof || null, sync:args.p_sync }; if(old) Object.assign(old, row); else reg().push(row); }
+      return { data:{ saved:args.p_rows.length, skipped:[] }, error:null };
+    },
+    finish_school_register(args, ctx){
+      const no = superOnly(ctx); if(no) return no;
+      const gone = reg().filter(r=>r.status!=='left' && r.sync!==args.p_sync);
+      if(args.p_apply) gone.forEach(r=>{ r.status = 'left'; });
+      return { data:gone.length, error:null };
+    },
+    school_register_lookup(args, ctx){
+      const r = reg().find(x=>x.student_number===args.p_number);
+      return { data: r ? { student_number:r.student_number, full_name:r.full_name, programme:r.programme, status:r.status, has_proof:!!r.proof, account:rpcs.student_account_status({ p_id:r.student_number }, ctx).data } : null, error:null };
+    },
+    set_school_access(args, ctx){
+      const no = superOnly(ctx); if(no) return no;
+      access(); tables.school_access = { enforced:args.p_enforced, proof_label:args.p_proof_label || access().proof_label };
+      return { data:null, error:null };
     },
     request_role(args, ctx){
       if(!ctx.uid) return { data:null, error:{ code:'42501', message:'Sign in first' } };
@@ -131,6 +167,19 @@
       return { data:row, error:null };
     },
   };
+  // School register (migration 010). Rows: { student_number, full_name, status, proof, tries }.
+  function v10(){ return (seed.schemaVersion||0) >= 10; }
+  function reg(){ return tables.school_register = tables.school_register || []; }
+  function access(){ return tables.school_access = tables.school_access || { enforced:false, proof_label:'National ID number' }; }
+  function onList(id){ return reg().find(r=>r.student_number===String(id).trim().toUpperCase() && r.status==='active'); }
+  const cleanProof = p=>String(p||'').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  function proofProblem(r, proof){
+    if(!r.proof) return { error:'ask_admin' };
+    if(!cleanProof(proof)) return { error:'proof_required', label:access().proof_label };
+    if(cleanProof(proof) !== r.proof){ r.tries = (r.tries||0) + 1; return { error:'wrong_proof', attempts_left:5 - r.tries }; }
+    return null;
+  }
+  function superOnly(ctx){ return (ctx.tables.staff||[]).some(x=>x.user_id===ctx.uid && x.role==='super_admin') ? null : { data:null, error:{ code:'42501', message:'Only a super admin can change the school register' } }; }
   function v9(){ return (seed.schemaVersion||0) >= 9; }
   function codes(){ return tables.student_codes = tables.student_codes || []; }
   function v4(){ return (seed.schemaVersion||0) >= 4; }

@@ -30,6 +30,7 @@ export async function detectCapabilities(){
     state.caps.v7 = !v.error && v.data >= 7; // grades, focus, Moodle, rotating weeks (migration 007)
     state.caps.v8 = !v.error && v.data >= 8; // official marking schemes and GPA scale (migration 008)
     state.caps.v9 = !v.error && v.data >= 9; // one-time codes for setting a student password (migration 009)
+    state.caps.v10 = !v.error && v.data >= 10; // the school register, off until switched on (migration 010)
   }
   return state.caps;
 }
@@ -288,9 +289,18 @@ export async function studentAccountStatus(id){
   return data;
 }
 
+/** What the sign-in page needs for a number: { status, proof }. status can also be 'not_registered';
+    proof names the private detail a new student is asked for, when the school register is switched on. */
+export async function studentGate(id){
+  if(!state.caps.v10) return { status: await studentAccountStatus(id), proof: null };
+  const { data, error } = await sb.rpc('student_gate', { p_id: id });
+  if(error) throw error;
+  return data;
+}
+
 /** Signs in, or sets the first password. Resolves to { student } or { error, ... }; keeps the token on success. */
-export async function studentSignIn(id, password, { name = null, campus = null, code = null } = {}){
-  const { data, error } = await sb.rpc('student_sign_in', { p_id: id, p_password: password, p_name: name, p_campus: campus, ...(state.caps.v9 ? { p_code: code } : {}) });
+export async function studentSignIn(id, password, { name = null, campus = null, code = null, proof = null } = {}){
+  const { data, error } = await sb.rpc('student_sign_in', { p_id: id, p_password: password, p_name: name, p_campus: campus, ...(state.caps.v9 ? { p_code: code } : {}), ...(state.caps.v10 ? { p_proof: proof } : {}) });
   if(error) throw error;
   if(data.token) setToken(id, data.token);
   return data;

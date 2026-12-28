@@ -132,6 +132,8 @@ A class rep can set a scheme first, but can't change or remove one a lecturer or
 
 **One-time codes and push at scale (migration 009).** Run `009_student_codes_and_push_scale.sql` after 008, then redeploy `send-push` (`npx supabase@latest functions deploy send-push --no-verify-jwt`). An existing student record without a password can then only be opened with a one-time code from a campus admin, and the reminder check each minute reads only the students who are due. Students who already have a password notice nothing.
 
+**School register (migration 010, switched off).** Run `010_school_register.sql` after 009. It adds a place for the university's student list and a switch, off by default, that limits student accounts to people on it who prove the number is theirs. Nothing changes until a super admin turns it on under **Admin → Students → School register**. See [`docs/school-register.md`](docs/school-register.md).
+
 **PDF designs.** **Export PDF** (and Settings → Download PDF, and a course's download under Modules) asks which design to use, and remembers the choice:
 
 | Design | For |
