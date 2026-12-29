@@ -32,6 +32,7 @@ export async function detectCapabilities(){
     state.caps.v9 = !v.error && v.data >= 9; // one-time codes for setting a student password (migration 009)
     state.caps.v10 = !v.error && v.data >= 10; // the school register, off until switched on (migration 010)
     state.caps.v11 = !v.error && v.data >= 11; // making a timetable from an earlier one (migration 011)
+    state.caps.v12 = !v.error && v.data >= 12; // safer sign-in, students change their own password (migration 012)
   }
   return state.caps;
 }
@@ -312,6 +313,19 @@ export async function studentSignOut(id){
   const token = getToken(id);
   clearToken();
   if(token && !state.offline) await sb.rpc('student_sign_out', { p_token: token }).catch(()=>{});
+}
+
+/** Changes the signed-in student's password and signs out their other devices. Resolves to {} or { error, ... }. */
+export async function changeStudentPassword(id, oldPassword, newPassword){
+  const { data, error } = await sb.rpc('change_student_password', { p_token: getToken(id), p_old: oldPassword, p_new: newPassword });
+  if(error) throw error;
+  return data;
+}
+
+/** Ends this student's sign-in on every device. */
+export async function studentSignOutAll(id){
+  const { error } = await sb.rpc('student_sign_out_all', { p_token: getToken(id) });
+  if(error) throw error;
 }
 
 /** Clears a student's password. Resolves to the one-time code to give them ('' before migration 009). */

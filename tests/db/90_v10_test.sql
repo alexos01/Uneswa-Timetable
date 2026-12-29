@@ -11,8 +11,8 @@ select public.t_expect('schema version is 10 or later', null, $q$select 1 where 
 
 -- Off: sign-up works as before.
 select public.t_expect('the switch starts off', :super, $q$select 1 where public.school_register_summary() ->> 'enforced' = 'false'$q$, 'rows:1');
-select public.t_expect('while off anyone signs up', null, $q$insert into public.t_reg select 'early', public.student_sign_in('210000001', 'secret1') ->> 'token'$q$, 'rows:1');
-select public.t_expect('and a stranger can take a classmate''s number', null, $q$insert into public.t_reg select 'fake', public.student_sign_in('210000002', 'secret1') ->> 'token'$q$, 'rows:1');
+select public.t_expect('while off anyone signs up', null, $q$insert into public.t_reg select 'early', public.student_sign_in('210000001', 'maizeriver1') ->> 'token'$q$, 'rows:1');
+select public.t_expect('and a stranger can take a classmate''s number', null, $q$insert into public.t_reg select 'fake', public.student_sign_in('210000002', 'maizeriver1') ->> 'token'$q$, 'rows:1');
 select public.t_expect('while off the gate asks for no proof', null, $q$select 1 where public.student_gate('210000009') = '{"status":"new","proof":null}'$q$, 'rows:1');
 select public.t_expect('an empty list cannot be switched on', :super, $q$select public.set_school_access(true)$q$, 'error:22023');
 
@@ -44,31 +44,31 @@ select public.t_expect('importing changes nothing while off', null, $q$select 1 
 
 -- On.
 select public.t_expect('a super admin switches it on', :super, $q$select public.set_school_access(true, 'National ID')$q$, 'rows:1');
-select public.t_expect('a number not on the list is refused', null, $q$select 1 where public.student_sign_in('219999999', 'secret1') ->> 'error' = 'not_registered'$q$, 'rows:1');
-select public.t_expect('a student who left is refused', null, $q$select 1 where public.student_sign_in('210000005', 'secret1', p_proof => '9901016100005') ->> 'error' = 'not_registered'$q$, 'rows:1');
+select public.t_expect('a number not on the list is refused', null, $q$select 1 where public.student_sign_in('219999999', 'maizeriver1') ->> 'error' = 'not_registered'$q$, 'rows:1');
+select public.t_expect('a student who left is refused', null, $q$select 1 where public.student_sign_in('210000005', 'maizeriver1', p_proof => '9901016100005') ->> 'error' = 'not_registered'$q$, 'rows:1');
 select public.t_expect('the gate says so before a password is typed', null, $q$select 1 where public.student_gate('219999999') ->> 'status' = 'not_registered'$q$, 'rows:1');
 select public.t_expect('the gate asks a new student for the detail', null, $q$select 1 where public.student_gate('210000003') = '{"status":"new","proof":"National ID"}'$q$, 'rows:1');
-select public.t_expect('being on the list is not enough', null, $q$select 1 where public.student_sign_in('210000003', 'secret1') ->> 'error' = 'proof_required'$q$, 'rows:1');
-select public.t_expect('a wrong detail is refused', null, $q$select 1 where public.student_sign_in('210000003', 'secret1', p_proof => '1234') ->> 'attempts_left' = '4'$q$, 'rows:1');
-select public.t_expect('refused sign-ups leave no account', null, $q$select 1 where public.student_account_status('210000003') = 'new'$q$, 'rows:1');
-select public.t_expect('the right detail signs up, with the school''s name and campus', null, $q$select 1 where public.student_sign_in('210000003', 'secret1', 'Typed Name', 'kwaluseni', p_proof => '9901-0161-00003') -> 'student' @> '{"name":"New Person","campus_id":"luyengo"}'$q$, 'rows:1');
-select public.t_expect('after that the password is enough', null, $q$select 1 where public.student_sign_in('210000003', 'secret1') ? 'token'$q$, 'rows:1');
+select public.t_expect('being on the list is not enough', null, $q$select 1 where public.student_sign_in('210000003', 'maizeriver1') ->> 'error' = 'proof_required'$q$, 'rows:1');
+select public.t_expect('a wrong detail is refused', null, $q$select 1 where public.student_sign_in('210000003', 'maizeriver1', p_proof => '1234') ->> 'attempts_left' = '4'$q$, 'rows:1');
+select public.t_expect('refused sign-ups leave no account', null, $q$select 1 where public.student_gate('210000003') ->> 'status' = 'new'$q$, 'rows:1');
+select public.t_expect('the right detail signs up, with the school''s name and campus', null, $q$select 1 where public.student_sign_in('210000003', 'maizeriver1', 'Typed Name', 'kwaluseni', p_proof => '9901-0161-00003') -> 'student' @> '{"name":"New Person","campus_id":"luyengo"}'$q$, 'rows:1');
+select public.t_expect('after that the password is enough', null, $q$select 1 where public.student_sign_in('210000003', 'maizeriver1') ? 'token'$q$, 'rows:1');
 
 -- Accounts from before the switch.
 select public.t_expect('old sign-ins stop until proved', null, $q$select 1 where public.student_get((select val from public.t_reg where who='early')) ->> 'error' = 'signed_out'$q$, 'rows:1');
-select public.t_expect('the owner is asked once', null, $q$select 1 where public.student_sign_in('210000001', 'secret1') ->> 'error' = 'proof_required'$q$, 'rows:1');
-select public.t_expect('and gets back in', null, $q$select 1 where public.student_sign_in('210000001', 'secret1', p_proof => '9901016100001') ? 'token'$q$, 'rows:1');
-do $$ begin perform public.student_sign_in('210000002', 'secret1', p_proof => '000' || i) from generate_series(1, 4) i; end $$;
-select public.t_expect('a fake account cannot guess its way in', null, $q$select 1 where public.student_sign_in('210000002', 'secret1', p_proof => '0005') ->> 'error' = 'proof_locked'$q$, 'rows:1');
-select public.t_expect('not even with the right detail while locked', null, $q$select 1 where public.student_sign_in('210000002', 'secret1', p_proof => '9901016100002') ->> 'error' = 'proof_locked'$q$, 'rows:1');
+select public.t_expect('the owner is asked once', null, $q$select 1 where public.student_sign_in('210000001', 'maizeriver1') ->> 'error' = 'proof_required'$q$, 'rows:1');
+select public.t_expect('and gets back in', null, $q$select 1 where public.student_sign_in('210000001', 'maizeriver1', p_proof => '9901016100001') ? 'token'$q$, 'rows:1');
+do $$ begin perform public.student_sign_in('210000002', 'maizeriver1', p_proof => '000' || i) from generate_series(1, 4) i; end $$;
+select public.t_expect('a fake account cannot guess its way in', null, $q$select 1 where public.student_sign_in('210000002', 'maizeriver1', p_proof => '0005') ->> 'error' = 'proof_locked'$q$, 'rows:1');
+select public.t_expect('not even with the right detail while locked', null, $q$select 1 where public.student_sign_in('210000002', 'maizeriver1', p_proof => '9901016100002') ->> 'error' = 'proof_locked'$q$, 'rows:1');
 
 -- Help from an admin: a code replaces the detail.
-select public.t_expect('with no detail on the list the student goes to an admin', null, $q$select 1 where public.student_sign_in('210000004', 'secret1', p_proof => 'x') ->> 'error' = 'ask_admin'$q$, 'rows:1');
+select public.t_expect('with no detail on the list the student goes to an admin', null, $q$select 1 where public.student_sign_in('210000004', 'maizeriver1', p_proof => 'x') ->> 'error' = 'ask_admin'$q$, 'rows:1');
 select public.t_expect('another campus sees nothing', :ladmin, $q$select 1 where public.school_register_lookup('210000004') is null$q$, 'rows:1');
 select public.t_expect('another campus cannot give a code', :ladmin, $q$select public.issue_student_code('210000004')$q$, 'error:42501');
 select public.t_expect('the campus admin finds the student', :kadmin, $q$select 1 where public.school_register_lookup('210000004') @> '{"full_name":"No Detail","has_proof":false,"account":"new"}'$q$, 'rows:1');
 select public.t_expect('and gives a code', :kadmin, $q$insert into public.t_reg select 'code', public.issue_student_code('210000004')$q$, 'rows:1');
-select public.t_expect('the code signs them up', null, $q$insert into public.t_reg select 'coded', public.student_sign_in('210000004', 'secret1', p_code => (select val from public.t_reg where who='code')) ->> 'token'$q$, 'rows:1');
+select public.t_expect('the code signs them up', null, $q$insert into public.t_reg select 'coded', public.student_sign_in('210000004', 'maizeriver1', p_code => (select val from public.t_reg where who='code')) ->> 'token'$q$, 'rows:1');
 select public.t_expect('and their sign-in works', null, $q$select 1 where public.student_get((select val from public.t_reg where who='coded')) ? 'student'$q$, 'rows:1');
 select public.t_expect('no code for a number not on the list', :kadmin, $q$select public.issue_student_code('219999999')$q$, 'error:42501');
 
@@ -83,6 +83,6 @@ do $$ declare s uuid := '00000000-0000-0000-0000-0000000000e2'; begin
 end $$;
 reset request.jwt.claims;
 select public.t_expect('a student who left is signed out at once', null, $q$select 1 where public.student_get((select val from public.t_reg where who='coded')) ->> 'error' = 'signed_out'$q$, 'rows:1');
-select public.t_expect('an upload without the detail keeps the stored one', null, $q$select 1 where public.student_sign_in('210000003', 'secret1') ? 'token'$q$, 'rows:1');
+select public.t_expect('an upload without the detail keeps the stored one', null, $q$select 1 where public.student_sign_in('210000003', 'maizeriver1') ? 'token'$q$, 'rows:1');
 select public.t_expect('switching off again lets everyone back', :super, $q$select public.set_school_access(false)$q$, 'rows:1');
-select public.t_expect('even someone not on the list', null, $q$select 1 where public.student_sign_in('219999999', 'secret1') ? 'token'$q$, 'rows:1');
+select public.t_expect('even someone not on the list', null, $q$select 1 where public.student_sign_in('219999999', 'maizeriver1') ? 'token'$q$, 'rows:1');

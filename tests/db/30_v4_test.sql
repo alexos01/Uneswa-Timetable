@@ -37,22 +37,22 @@ select public.t_expect('kwaluseni admin deletes the old file', :kadmin, $q$delet
 -- 3. Student passwords
 insert into public.students (id, name, campus_id, module_ids) values ('202100900', 'Before Passwords', 'kwaluseni', '{}');
 
-select public.t_expect('a new number has status new', null, $q$select 1 where public.student_account_status('202300001') = 'new'$q$, 'rows:1');
-select public.t_expect('an old record has no password yet', null, $q$select 1 where public.student_account_status('202100900') = 'no_password'$q$, 'rows:1');
+select public.t_expect('a new number has status new', null, $q$select 1 where public.student_gate('202300001') ->> 'status' = 'new'$q$, 'rows:1');
+select public.t_expect('an old record has no password yet', null, $q$select 1 where public.student_gate('202100900') ->> 'status' = 'no_password'$q$, 'rows:1');
 select public.t_expect('passwords must be 6 characters or more', null, $q$select 1 where public.student_sign_in('202300001', '12345') ->> 'error' = 'short_password'$q$, 'rows:1');
-select public.t_expect('nonsense student numbers are refused', null, $q$select 1 where public.student_sign_in('x; drop', 'secret1') ->> 'error' = 'bad_id'$q$, 'rows:1');
+select public.t_expect('nonsense student numbers are refused', null, $q$select 1 where public.student_sign_in('x; drop', 'maizeriver1') ->> 'error' = 'bad_id'$q$, 'rows:1');
 
 create table public.t_tokens (who text primary key, token text);
 grant all on public.t_tokens to anon, authenticated;
-select public.t_expect('a new student signs up with a password', null, $q$insert into public.t_tokens select 'new', public.student_sign_in('202300001', 'secret1', 'New Student', 'luyengo') ->> 'token'$q$, 'rows:1');
+select public.t_expect('a new student signs up with a password', null, $q$insert into public.t_tokens select 'new', public.student_sign_in('202300001', 'maizeriver1', 'New Student', 'luyengo') ->> 'token'$q$, 'rows:1');
 do $$ begin
   if (select token from public.t_tokens where who = 'new') !~ '^[0-9a-f]{64}$' then raise exception 'FAIL sign-up returns a token'; end if;
   if (select campus_id from public.students where id = '202300001') <> 'luyengo' then raise exception 'FAIL new record on the chosen campus'; end if;
-  if exists (select 1 from public.student_credentials where password_hash like '%secret1%') then raise exception 'FAIL password stored in clear'; end if;
+  if exists (select 1 from public.student_credentials where password_hash like '%maizeriver1%') then raise exception 'FAIL password stored in clear'; end if;
   if exists (select 1 from public.student_sessions s join public.t_tokens t on s.token_hash = t.token) then raise exception 'FAIL token stored in clear'; end if;
   raise notice 'ok  sign-up returns a token; neither password nor token is stored in clear';
 end $$;
-select public.t_expect('the number now has a password', null, $q$select 1 where public.student_account_status('202300001') = 'password'$q$, 'rows:1');
+select public.t_expect('the number now has a password', null, $q$select 1 where public.student_gate('202300001') ->> 'status' = 'password'$q$, 'rows:1');
 select public.t_expect('the token reads the record', null, $q$select 1 where public.student_get((select token from public.t_tokens where who='new')) #>> '{student,name}' = 'New Student'$q$, 'rows:1');
 select public.t_expect('a made-up token reads nothing', null, $q$select 1 where public.student_get(repeat('0', 64)) ->> 'error' = 'signed_out'$q$, 'rows:1');
 select public.t_expect('the token saves module choices', null, format($q$select 1 where jsonb_array_length(public.student_save((select token from public.t_tokens where who='new'), %L::jsonb) #> '{student,module_ids}') = 1$q$,
@@ -60,31 +60,31 @@ select public.t_expect('the token saves module choices', null, format($q$select 
 select public.t_expect('a token cannot save someone else', null, $q$select 1 where public.student_save((select token from public.t_tokens where who='new'), '{"id":"202100900","module_ids":[]}') ->> 'error' = 'signed_out'$q$, 'rows:1');
 select public.t_expect('a save that leaves out module_ids keeps them', null, $q$select 1 where public.student_save((select token from public.t_tokens where who='new'), '{"id":"202300001","name":"Renamed"}') #>> '{student,module_ids}' <> '[]'$q$, 'rows:1');
 
-select public.t_expect('the right password signs in', null, $q$select 1 where public.student_sign_in('202300001', 'secret1') ? 'token'$q$, 'rows:1');
+select public.t_expect('the right password signs in', null, $q$select 1 where public.student_sign_in('202300001', 'maizeriver1') ? 'token'$q$, 'rows:1');
 select public.t_expect('a wrong password is refused with attempts left', null, $q$select 1 where public.student_sign_in('202300001', 'guess01') ->> 'attempts_left' = '4'$q$, 'rows:1');
 do $$ begin perform public.student_sign_in('202300001', 'guess0' || i) from generate_series(2, 4) i; end $$;
 select public.t_expect('the fifth wrong password locks the number', null, $q$select 1 where public.student_sign_in('202300001', 'guess05') ->> 'error' = 'locked'$q$, 'rows:1');
-select public.t_expect('while locked even the right password is refused', null, $q$select 1 where public.student_sign_in('202300001', 'secret1') ->> 'error' = 'locked'$q$, 'rows:1');
+select public.t_expect('while locked even the right password is refused', null, $q$select 1 where public.student_sign_in('202300001', 'maizeriver1') ->> 'error' = 'locked'$q$, 'rows:1');
 update public.student_credentials set locked_until = now() - interval '1 second' where student_id = '202300001';
-select public.t_expect('after the lock the right password works', null, $q$select 1 where public.student_sign_in('202300001', 'secret1') ? 'token'$q$, 'rows:1');
+select public.t_expect('after the lock the right password works', null, $q$select 1 where public.student_sign_in('202300001', 'maizeriver1') ? 'token'$q$, 'rows:1');
 
 -- Since migration 009 an existing record needs a one-time code from its campus admin.
 create table public.t_codes (code text);
 grant all on public.t_codes to anon, authenticated;
-select public.t_expect('without a code an old record cannot be claimed', null, $q$select 1 where public.student_sign_in('202100900', 'mine123') ->> 'error' = 'code_required'$q$, 'rows:1');
-select public.t_expect('a guess does not work before a code exists', null, $q$select 1 where public.student_sign_in('202100900', 'mine123', p_code => 'AAAA-AAAA') ->> 'error' = 'code_expired'$q$, 'rows:1');
+select public.t_expect('without a code an old record cannot be claimed', null, $q$select 1 where public.student_sign_in('202100900', 'mineonly77') ->> 'error' = 'code_required'$q$, 'rows:1');
+select public.t_expect('a guess does not work before a code exists', null, $q$select 1 where public.student_sign_in('202100900', 'mineonly77', p_code => 'AAAA-AAAA') ->> 'error' = 'code_expired'$q$, 'rows:1');
 select public.t_expect('students cannot issue a code', null, $q$select public.issue_student_code('202100900')$q$, 'error:42501');
 select public.t_expect('another campus admin cannot issue a code', :ladmin, $q$select public.issue_student_code('202100900')$q$, 'error:42501');
 select public.t_expect('the campus admin issues a code', :kadmin, $q$insert into public.t_codes select public.issue_student_code('202100900')$q$, 'rows:1');
 select public.t_expect('codes cannot be read back', :kadmin, $q$select * from public.student_codes$q$, 'error:42501');
-select public.t_expect('a wrong code is refused with attempts left', null, $q$select 1 where public.student_sign_in('202100900', 'mine123', p_code => 'AAAA-AAAA') ->> 'attempts_left' = '4'$q$, 'rows:1');
-do $$ begin perform public.student_sign_in('202100900', 'mine123', p_code => 'AAAA-AAA' || i) from generate_series(2, 4) i; end $$;
-select public.t_expect('the fifth wrong code locks it', null, $q$select 1 where public.student_sign_in('202100900', 'mine123', p_code => 'AAAA-AAA5') ->> 'error' = 'code_locked'$q$, 'rows:1');
-select public.t_expect('while locked even the right code is refused', null, $q$select 1 where public.student_sign_in('202100900', 'mine123', p_code => (select code from public.t_codes)) ->> 'error' = 'code_locked'$q$, 'rows:1');
+select public.t_expect('a wrong code is refused with attempts left', null, $q$select 1 where public.student_sign_in('202100900', 'mineonly77', p_code => 'AAAA-AAAA') ->> 'attempts_left' = '4'$q$, 'rows:1');
+do $$ begin perform public.student_sign_in('202100900', 'mineonly77', p_code => 'AAAA-AAA' || i) from generate_series(2, 4) i; end $$;
+select public.t_expect('the fifth wrong code locks it', null, $q$select 1 where public.student_sign_in('202100900', 'mineonly77', p_code => 'AAAA-AAA5') ->> 'error' = 'code_locked'$q$, 'rows:1');
+select public.t_expect('while locked even the right code is refused', null, $q$select 1 where public.student_sign_in('202100900', 'mineonly77', p_code => (select code from public.t_codes)) ->> 'error' = 'code_locked'$q$, 'rows:1');
 update public.student_codes set locked_until = null, expires_at = now() - interval '1 second';
-select public.t_expect('an old code has expired', null, $q$select 1 where public.student_sign_in('202100900', 'mine123', p_code => (select code from public.t_codes)) ->> 'error' = 'code_expired'$q$, 'rows:1');
+select public.t_expect('an old code has expired', null, $q$select 1 where public.student_sign_in('202100900', 'mineonly77', p_code => (select code from public.t_codes)) ->> 'error' = 'code_expired'$q$, 'rows:1');
 update public.student_codes set expires_at = now() + interval '1 day';
-select public.t_expect('the right code, typed loosely, sets the password', null, $q$insert into public.t_tokens select 'old', public.student_sign_in('202100900', 'mine123', p_code => lower(replace((select code from public.t_codes), '-', ' '))) ->> 'token'$q$, 'rows:1');
+select public.t_expect('the right code, typed loosely, sets the password', null, $q$insert into public.t_tokens select 'old', public.student_sign_in('202100900', 'mineonly77', p_code => lower(replace((select code from public.t_codes), '-', ' '))) ->> 'token'$q$, 'rows:1');
 do $$ begin
   if (select token from public.t_tokens where who = 'old') is null then raise exception 'FAIL the right code gives a token'; end if;
   if exists (select 1 from public.student_codes) then raise exception 'FAIL a used code is kept'; end if;

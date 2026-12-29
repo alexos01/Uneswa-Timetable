@@ -215,7 +215,7 @@ test('modules are easy to read: the name, each class on its own line, and a butt
 test('the words beside the Terms box can be read, in light and dark', async ()=>{
   for(const theme of ['light', 'dark']){
     const { page, context } = await openApp(browser, server.url, v11Seed(), { localStorage:{ uneswa_theme:theme } });
-    await page.fill('#gateId', '202100999'); await page.click('#gateGo'); await page.waitForSelector('#gateTerms');
+    await page.click('[data-gmode=signup]'); await page.fill('#gateId', '202100999'); await page.click('#gateGo'); await page.waitForSelector('#gateTerms');
     const [text, back] = await page.evaluate(()=>{
       const label = document.querySelector('.termsrow'); let e = label;
       while(/rgba\(0, 0, 0, 0\)/.test(getComputedStyle(e).backgroundColor)) e = e.parentElement;

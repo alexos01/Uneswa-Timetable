@@ -135,6 +135,13 @@ export function v9Seed(){
   return s;
 }
 
+/** After migration 012: safer sign-in, students change their own password. */
+export function v12Seed(){
+  const s = v11Seed();
+  s.schemaVersion = 12;
+  return s;
+}
+
 /** After migration 011: making a timetable. */
 export function v11Seed(){
   const s = v10Seed();

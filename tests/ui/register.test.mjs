@@ -8,7 +8,7 @@ before(async ()=>{ server = await startServer(); browser = await launch(); });
 after(async ()=>{ await browser?.close(); await server?.close(); });
 
 const errorText = async (page, re)=>page.waitForFunction(s=>{ const e = document.querySelector('#gateError'); return e && !e.hidden && new RegExp(s).test(e.textContent); }, re.source);
-const enterNumber = async (page, id)=>{ await page.fill('#gateId', id); await page.click('#gateGo'); };
+const enterNumber = async (page, id, side = 'signin')=>{ await page.click(`[data-gmode=${side}]`); await page.fill('#gateId', id); await page.click('#gateGo'); };
 async function adminSeed(){
   const s = v10Seed();
   s.users.push({ id:'u-boss', email:'boss@test.local', password:'secret' });
@@ -23,10 +23,10 @@ async function openStudents(page, email){
 
 test('switched off, sign-up is unchanged: any number, no extra question', async ()=>{
   const { page, errors } = await openApp(browser, server.url, v10Seed());
-  await enterNumber(page, '202100800');
+  await enterNumber(page, '202100800', 'signup');
   await page.waitForSelector('#gatePass');
   assert.equal(await page.locator('#gateProof').isVisible(), false);
-  await page.fill('#gatePass', 'secret1'); await page.fill('#gatePass2', 'secret1'); await page.check('#gateTerms'); await page.click('#gateGo');
+  await page.fill('#gatePass', 'maizeriver1'); await page.fill('#gatePass2', 'maizeriver1'); await page.check('#gateTerms'); await page.click('#gateGo');
   await page.waitForSelector('[data-page=modules]');
   assert.deepEqual(errors, []);
 });
@@ -78,10 +78,10 @@ test('switched on, only a listed student who proves the number is theirs signs u
   const { page, errors } = await openApp(browser, server.url, seed);
   await enterNumber(page, '999900001');
   await errorText(page, /not on the university's list/);
-  await enterNumber(page, '202100802');
+  await enterNumber(page, '202100802', 'signup');
   await page.waitForSelector('#gateProof');
   assert.match(await page.textContent('#proofBox'), /National ID number/);
-  await page.fill('#gatePass', 'secret1'); await page.fill('#gatePass2', 'secret1'); await page.check('#gateTerms');
+  await page.fill('#gatePass', 'maizeriver1'); await page.fill('#gatePass2', 'maizeriver1'); await page.check('#gateTerms');
   await page.click('#gateGo');
   await errorText(page, /Enter your National ID number/);
   await page.fill('#gateProof', '123456'); await page.click('#gateGo');
@@ -98,12 +98,12 @@ test('an account from before the switch is signed out and proves itself once', a
   seed.tables.school_access.enforced = true;
   seed.tables.school_register = [{ student_number:'202100803', full_name:'Early Bird', status:'active', proof:'ID7777' }];
   seed.tables.students = [{ id:'202100803', name:'Early', campus_id:'kwaluseni', module_ids:['k1'], semester_version:1, history:[], study_plan:[], tasks:[], extras:{} }];
-  seed.tables.student_credentials = [{ student_id:'202100803', password:'secret1', failed_attempts:0, locked_until:null }];
+  seed.tables.student_credentials = [{ student_id:'202100803', password:'maizeriver1', failed_attempts:0, locked_until:null }];
   const { page, errors } = await openApp(browser, server.url, seed, { localStorage: signedInAs(seed, '202100803') });
   await page.waitForSelector('#gateId');
   await enterNumber(page, '202100803');
   await page.waitForSelector('#gatePass');
-  await page.fill('#gatePass', 'secret1'); await page.click('#gateGo');
+  await page.fill('#gatePass', 'maizeriver1'); await page.click('#gateGo');
   await errorText(page, /You are only asked once/);
   await page.fill('#gateProof', 'id-7777'); await page.click('#gateGo');
   await page.waitForSelector('[data-page=modules]');

@@ -138,6 +138,8 @@ A class rep can set a scheme first, but can't change or remove one a lecturer or
 
 **Making a timetable (migration 011).** Run `011_make_timetable.sql` after 010. Admins get **Make timetable**: start from an earlier timetable, record who teaches what and when they are away, let the app fix clashes, and publish in one step. See [`docs/make-timetable.md`](docs/make-timetable.md).
 
+**Safer sign-in (migration 012).** Run `012_sign_in_security.sql` after 011. New student passwords need 8 characters and common ones are refused; one internet connection cannot guess passwords or look up numbers without end; a device unused for 120 days is signed out; and students can change their password under **Settings → Password and devices**. Passwords people already have keep working. If the limits ever get in the way of a busy campus, they are the numbers passed to `too_many` in that file.
+
 **PDF designs.** **Export PDF** (and Settings → Download PDF, and a course's download under Modules) asks which design to use, and remembers the choice:
 
 | Design | For |

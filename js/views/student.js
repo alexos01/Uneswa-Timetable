@@ -19,6 +19,8 @@ import { afterInsert, esc, toast } from '../util.js';
 import { renderStudyPlan } from './study-plan.js';
 import { renderPlanner } from './planner.js';
 import { renderLanding } from './landing.js';
+import { MIN_PASSWORD, passwordProblem } from '../lib/password.js';
+import { CONTACT } from '../config.js';
 import { termsLabel, recordAcceptance } from '../lib/legal.js';
 import { renderToday } from './today.js';
 import { renderTasks } from './tasks.js';
@@ -93,11 +95,10 @@ export function nextClass(student){
 let gateStep = null; // { id, status, campus } once the number has been checked; { kind:'verify', email } after an email sign-up
 let gateMode = 'signin'; // the sign in / create account switch on the one login page
 let gateDraft = ''; // what was typed in the box, kept when the switch is flipped
-const MIN_PASSWORD = 6;
 const STUDENT_ID = /^[0-9A-Za-z]{4,20}$/;
 
 const NOT_REGISTERED = 'This number is not on the university\'s list of registered students. Check it, or ask your campus admin.';
-function signInError(r){
+export function signInError(r){
   if(r.error === 'wrong_password') return `Wrong password. ${r.attempts_left} more ${r.attempts_left===1?'try':'tries'} before this number is locked for 15 minutes.`;
   if(r.error === 'locked') return `Too many wrong passwords. Try again after ${new Date(r.until).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}.`;
   if(r.error === 'code_required') return 'Enter the one-time code from your campus admin.';
@@ -110,6 +111,8 @@ function signInError(r){
   if(r.error === 'wrong_proof') return `That does not match the university's records. ${r.attempts_left} more ${r.attempts_left===1?'try':'tries'} before a 15 minute wait.`;
   if(r.error === 'proof_locked') return `Too many wrong tries. Try again after ${new Date(r.until).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}.`;
   if(r.error === 'short_password') return `Passwords need at least ${MIN_PASSWORD} characters.`;
+  if(r.error === 'easy_password' || r.error === 'password_has_number') return 'That password is easy to guess. Choose another one.';
+  if(r.error === 'slow_down') return `Too many tries from this internet connection. Try again after ${new Date(r.until).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })}, or use another connection.`;
   if(r.error === 'bad_id') return 'Check your student number.';
   return 'Something went wrong. Try again.';
 }
@@ -125,6 +128,10 @@ async function enterTimetable(student){
   document.dispatchEvent(new CustomEvent('timetable:changed'));
   render();
 }
+
+const FORGOT = `<details class="forgot"><summary>Forgot your password?</summary>
+  <p><b>Student number:</b> ask your campus admin for a one-time code. Bring your student card. Not sure who that is? Email <a href="mailto:${CONTACT.email}">${CONTACT.email}</a>.</p>
+  <p><b>Email account:</b> type your email above, then tap the reset link under the password box.</p></details>`;
 
 function renderPasswordGate(){
   if(gateStep?.kind === 'verify') return renderVerifyEmail(gateStep.email, ()=>{ gateStep = null; gateMode = 'signin'; render(); });
@@ -144,7 +151,7 @@ function renderPasswordGate(){
     ${state.gateNotice && !step ? `<div class="warnbox">${esc(state.gateNotice)}</div>` : ''}
     ${!step && !unified ? `<div class="field"><label for="gateId">Student number</label><input id="gateId" autocomplete="username" inputmode="numeric" placeholder="e.g. 202100123"></div>${campusField}` : !step ? `<div class="seg" role="tablist" aria-label="Sign in or create an account">${[['signin', 'Sign in'], ['signup', 'Create account']].map(([m, l])=>`<button type="button" role="tab" data-gmode="${m}" class="${gateMode === m ? 'on' : ''}" aria-selected="${gateMode === m}">${l}</button>`).join('')}</div>
       <div class="field"><label for="gateId">Student number or email</label><input id="gateId" autocomplete="username" placeholder="e.g. 202100123 or you@example.com" value="${esc(gateDraft)}"></div>
-      <div id="emailBox"></div><div id="campusBox">${campusField}</div>`
+      <div id="emailBox"></div>${gateMode === 'signup' ? `<div id="campusBox">${campusField}</div>` : ''}`
       : `${intro}<input type="hidden" id="gateId" autocomplete="username" value="${esc(step.id)}">
         ${step.status === 'new' ? '<div class="field"><label for="gateName">Your name</label><input id="gateName" autocomplete="name" placeholder="e.g. Nomvula Dlamini"></div>' : ''}
         ${needsCode ? '<div class="field"><label for="gateCode">One-time code</label><input id="gateCode" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="e.g. ABCD-2345"></div>' : ''}
@@ -156,13 +163,13 @@ function renderPasswordGate(){
     <div id="gateError" class="warnbox" hidden></div>
     <button class="btn terracotta" id="gateGo" type="submit" style="width:100%;">${!step ? 'Continue' : step.status === 'password' ? 'Sign in' : step.status === 'new' ? 'Create my timetable' : 'Set password'}</button>
     ${step ? `<div class="row" style="justify-content:space-between;margin-top:10px;"><button class="btn small secondary" type="button" id="gateBack">Use another number</button>
-      ${step.status === 'password' ? '<span class="muted">Forgot it? Your campus admin can reset it.</span>' : `<span class="muted">At least ${MIN_PASSWORD} characters.</span>`}</div>`
-      : '<div class="muted" style="margin-top:10px;">Your module choices are saved to your student number, behind a password you choose.</div>'}
+      ${step.status === 'password' ? '' : `<span class="muted">At least ${MIN_PASSWORD} characters.</span>`}</div>${step.status === 'password' ? FORGOT : ''}`
+      : unified && gateMode === 'signin' ? FORGOT : '<div class="muted gatehint">Your module choices are saved to your student number, behind a password you choose.</div>'}
   </form>`;
   afterInsert(()=>{
     const q = id=>wrap.querySelector(id);
     const btn = q('#gateGo');
-    const fail = msg=>{ const e = q('#gateError'); e.textContent = msg; e.hidden = false; btn.disabled = false; };
+    const fail = msg=>{ const e = q('#gateError'); e.textContent = msg; e.hidden = false; btn.disabled = false; e.scrollIntoView({ block:'nearest' }); };
     q('#gateBack')?.addEventListener('click', ()=>{ gateStep = null; render(); });
     if(!step && unified){
       // One box for everyone: a student number goes down the student path, an email asks for a password here.
@@ -172,12 +179,12 @@ function renderPasswordGate(){
         const want = isEmail() ? gateMode : '';
         if(box.dataset.mode === want) return;
         box.dataset.mode = want;
-        q('#campusBox').hidden = !!want;
+        if(q('#campusBox')) q('#campusBox').hidden = !!want;
         btn.textContent = want === 'signin' ? 'Sign in' : want === 'signup' ? 'Create account' : 'Continue';
         box.innerHTML = !want ? '' : `<div class="field"><label for="gatePass">Password</label><input id="gatePass" type="password" autocomplete="${want === 'signup' ? 'new-password' : 'current-password'}"></div>
           ${want === 'signup' ? '<div class="field"><label for="gatePass2">Type it again</label><input id="gatePass2" type="password" autocomplete="new-password"></div>' : ''}
           <label class="showpass"><input type="checkbox" id="gateShow"> Show password</label>
-          ${want === 'signup' ? termsLabel('gateTerms') + `<div class="muted">At least 8 characters. Next we ask what you are: student, lecturer, class rep or admin.</div>` : '<div><button class="linkbtn" type="button" id="gateForgot">Forgot your password?</button></div>'}`;
+          ${want === 'signup' ? termsLabel('gateTerms') + `<div class="muted">At least ${MIN_PASSWORD} characters. Next we ask what you are: student, lecturer, class rep or admin.</div>` : '<div><button class="linkbtn" type="button" id="gateForgot">Forgot your password?</button></div>'}`;
         box.querySelector('#gateShow')?.addEventListener('change', e=>{ for(const id of ['#gatePass', '#gatePass2']){ const f = box.querySelector(id); if(f) f.type = e.target.checked ? 'text' : 'password'; } });
         box.querySelector('#gateForgot')?.addEventListener('click', async ()=>{
           const email = idBox.value.trim();
@@ -195,7 +202,7 @@ function renderPasswordGate(){
       const email = q('#gateId').value.trim(), pass = q('#gatePass').value;
       if(!/^\S+@\S+\.\S+$/.test(email)) return fail('Check your email address.');
       if(gateMode === 'signup'){
-        if(pass.length < 8) return fail('Choose a password of at least 8 characters.');
+        if(passwordProblem(pass)) return fail(passwordProblem(pass));
         if(pass !== q('#gatePass2').value) return fail("The two passwords don't match.");
         if(!q('#gateTerms').checked) return fail('Please agree to the Terms and the Privacy Policy to create your account.');
         const { data, error } = await sb.auth.signUp({ email, password: pass, options:{ emailRedirectTo:appBase(location) } });
@@ -229,18 +236,26 @@ function renderPasswordGate(){
         try{
           const gate = await studentGate(id);
           if(gate.status === 'not_registered') return fail(NOT_REGISTERED);
+          if(unified && gateMode === 'signin' && gate.status === 'new'){ // often a typing mistake, so do not start a new account
+            fail(`We can't find ${id}. Check the number, or create an account if you are new.`);
+            const make = document.createElement('button'); make.type = 'button'; make.className = 'btn secondary'; make.id = 'gateMake'; make.textContent = 'Create an account';
+            make.onclick = ()=>{ gateMode = 'signup'; gateDraft = id; render(); };
+            q('#gateError').append(make);
+            return;
+          }
           gateStep = { id, campus, ...gate }; render();
         }
         catch(err){
           if(isNetworkError(err)){ goneOffline(); return fail("You're offline. Connect to the internet to sign in."); }
-          fail('Could not check your student number: '+err.message);
+          fail(err.code === 'PT429' ? err.message : 'Could not check your student number: '+err.message);
         }
         return;
       }
       const pass = q('#gatePass').value;
       if(needsCode && !q('#gateCode').value.trim()) return fail('Enter the one-time code from your campus admin.');
       if(step.proof && !q('#gateProof').value.trim()) return fail(`Enter your ${step.proof}.`);
-      if(pass.length < MIN_PASSWORD) return fail(`Passwords need at least ${MIN_PASSWORD} characters.`);
+      if(!pass) return fail('Enter your password.');
+      if(choosing && passwordProblem(pass, step.id)) return fail(passwordProblem(pass, step.id));
       if(choosing && pass !== q('#gatePass2').value) return fail("The two passwords don't match.");
       if(choosing && !q('#gateTerms').checked) return fail('Please agree to the Terms and the Privacy Policy to create your account.');
       try{
