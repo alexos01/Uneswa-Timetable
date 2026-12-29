@@ -211,3 +211,19 @@ test('modules are easy to read: the name, each class on its own line, and a butt
   assert.deepEqual((await tables(page)).students[0].module_ids, []);
   assert.deepEqual(errors, []);
 });
+
+test('the words beside the Terms box can be read, in light and dark', async ()=>{
+  for(const theme of ['light', 'dark']){
+    const { page, context } = await openApp(browser, server.url, v11Seed(), { localStorage:{ uneswa_theme:theme } });
+    await page.fill('#gateId', '202100999'); await page.click('#gateGo'); await page.waitForSelector('#gateTerms');
+    const [text, back] = await page.evaluate(()=>{
+      const label = document.querySelector('.termsrow'); let e = label;
+      while(/rgba\(0, 0, 0, 0\)/.test(getComputedStyle(e).backgroundColor)) e = e.parentElement;
+      return [getComputedStyle(label).color, getComputedStyle(e).backgroundColor];
+    });
+    const lum = c=>{ const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(v=>{ v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const [hi, lo] = [lum(text), lum(back)].sort((a, b)=>b - a);
+    assert.ok((hi + 0.05) / (lo + 0.05) >= 4.5, `${theme}: ${text} on ${back}`);
+    await context.close();
+  }
+});

@@ -279,7 +279,7 @@ table.weekgrid.dayview{min-width:0;}
 .faq{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:10px 14px;margin-bottom:8px;}
 .faq summary{cursor:pointer;font-weight:700;} .faq p{margin:8px 0 2px;color:var(--ink-soft);}
 @media (max-width:820px){.herogrid{grid-template-columns:1fr;padding:26px 18px;}.heroshade{background:rgba(19,41,32,.84);}}
-.termsrow{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:10px 0;} .termsrow input{margin-top:3px;}
+.termsrow{display:flex;gap:8px;align-items:flex-start;font-size:15px;margin:10px 0;color:var(--ink);text-align:left;} .termsrow input{margin-top:3px;}
 .showpass{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--ink-soft);margin:-4px 0 10px;}
 .linkbtn{background:none;border:0;padding:0;color:var(--terracotta);text-decoration:underline;font-size:13px;}
 /* Terms and privacy pages */
