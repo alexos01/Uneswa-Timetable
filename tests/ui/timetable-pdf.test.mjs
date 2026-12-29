@@ -67,8 +67,13 @@ test('students find the PDF at the bottom of My Timetable, and it opens offline'
   assert.equal(await page.evaluate(()=>{ const all = [...document.querySelectorAll('#main .card')]; return all[all.length-1].classList.contains('pdfcard'); }), true, 'it is the last card on the page');
   assert.match(await page.textContent('.pdfcard'), /uploaded on 15 Oct 2026/);
   // Saved on the device in the background, then offered from there.
-  await page.waitForFunction(()=>new Promise(r=>{ const q = indexedDB.open('uneswa-timetable'); q.onsuccess = ()=>{
-    const g = q.result.transaction('kv').objectStore('kv').get('timetable-pdf:kwaluseni'); g.onsuccess = ()=>r(g.result?.blob instanceof Blob); }; }));
+  let saved = false; // a few seconds after the page has opened, so it never holds up the timetable
+  for(let i = 0; i < 80 && !saved; i++){
+    saved = await page.evaluate(()=>new Promise(r=>{ const q = indexedDB.open('uneswa-timetable'); q.onsuccess = ()=>{
+      const g = q.result.transaction('kv').objectStore('kv').get('timetable-pdf:kwaluseni'); g.onsuccess = ()=>r(g.result?.blob instanceof Blob); }; }));
+    if(!saved) await page.waitForTimeout(250);
+  }
+  assert.ok(saved, 'the PDF was saved on the device');
 
   await context.addInitScript(()=>{ window.__FAKE_DB__.failNetwork = true; });
   await page.reload();

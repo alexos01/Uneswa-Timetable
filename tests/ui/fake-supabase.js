@@ -13,6 +13,19 @@
     app_schema_version(){
       return seed.schemaVersion ? { data: seed.schemaVersion, error:null } : { data:null, error:{ code:'PGRST202', message:'Could not find the function public.app_schema_version' } };
     },
+    app_start(args, ctx){ // migration 013
+      if((seed.schemaVersion||0) < 13) return notFound('app_start');
+      const t = ctx.tables, at = c=>(t[c]||[]).filter(r=>r.campus_id===args.p_campus), yesterday = new Date(Date.now()-86400000).toISOString().slice(0,10);
+      const core = { settings:at('campus_settings')[0]||null, faculties:at('faculties'), programmes:at('programmes').filter(p=>(p.status||'approved')==='approved'),
+        modules:at('modules').sort((a,b)=>a.code<b.code?-1:1), exams:at('exams'), documents:at('official_documents'), scale:at('grading_scales')[0]||null, grading:at('module_grading') };
+      const news = { announcements:(t.announcements||[]).filter(a=>!a.campus_id || a.campus_id===args.p_campus), notices:at('class_notices').filter(n=>n.notice_date>=yesterday) };
+      const num = o=>[...JSON.stringify(o)].reduce((h,c)=>(h*33 ^ c.charCodeAt(0))>>>0, 7);
+      const s = core.settings, j = { schema:seed.schemaVersion, campuses:t.campuses, semester:s && { semester:s.semester, semester_version:s.semester_version, updated_at:s.updated_at },
+        core_version:num(core), news_version:num(news), core:null, news:null };
+      if(!args.p_light && args.p_core !== j.core_version) j.core = core;
+      if(!args.p_light && args.p_news !== j.news_version) j.news = news;
+      return { data:clone(j), error:null };
+    },
     save_push_subscription(args, ctx){
       if(!ctx.tables.push_subscriptions) return { data:null, error:{ code:'PGRST202', message:'Could not find the function public.save_push_subscription' } };
       const codes = [...new Set(ctx.tables.modules.filter(m=>(args.p_module_ids||[]).includes(m.id)).map(m=>m.code))].sort();
@@ -383,7 +396,7 @@
           else listeners.push({ table: filter.table, event: filter.event, cb });
           return ch;
         },
-        subscribe(){ return ch; },
+        subscribe(cb){ if(cb) setTimeout(()=>cb(seed.noLive ? 'CHANNEL_ERROR' : 'SUBSCRIBED'), 0); return ch; },
         unsubscribe(){},
         async send(msg){ window.__FAKE_LOG__.push({ broadcast:name, event:msg.event, payload:msg.payload }); return 'ok'; },
       };

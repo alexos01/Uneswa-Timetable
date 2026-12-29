@@ -81,6 +81,7 @@ function renderTabs(){
 }
 
 function semesterLine(){
+  if(state.opening) return 'Loading…'; // the sign-in page is up before the server has answered
   const parts = [];
   if(state.caps.campuses) parts.push(campusName(state.campusId) + ' campus');
   parts.push(state.meta.semester || 'Semester not set');

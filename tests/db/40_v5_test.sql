@@ -138,6 +138,6 @@ select public.t_expect('a lecturer cannot record one', :lect,
 select public.t_expect('only the four kinds are accepted', :kadmin,
   $q$insert into public.official_documents (campus_id, kind, title, file_path, file_name) values ('kwaluseni', 'weekly', 'x', 'kwaluseni/x.pdf', 'x.pdf')$q$, 'error:23514');
 select public.t_expect('students read official timetables', null, $q$select * from public.official_documents$q$, 'rows:1');
-select public.t_expect('students cannot delete them', null, $q$delete from public.official_documents$q$, 'rows:0');
+select public.t_expect('students cannot delete them', null, $q$delete from public.official_documents$q$, 'error:42501');
 select public.t_expect('a luyengo admin cannot delete kwaluseni documents', :ladmin, $q$delete from public.official_documents$q$, 'rows:0');
 select public.t_expect('the kwaluseni admin deletes one', :kadmin, $q$delete from public.official_documents$q$, 'rows:1');

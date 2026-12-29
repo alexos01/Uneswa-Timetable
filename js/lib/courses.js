@@ -1,10 +1,18 @@
 // What the UNESWA Calendar says about each course: title, weekly hours, credits, prerequisites and
 // how much the exam counts. Pure, unit tested. The data is made by scripts/calendar-courses.mjs.
-import { CALENDAR_EDITION, CALENDAR_URL, COURSE_ROWS } from './course-data.js';
+// The list is large (30 KB compressed), so it is fetched once someone is signed in: until loadCourses() has
+// finished, every course is unknown.
+export const CALENDAR_EDITION = '2023/2024'; // these two are copied from course-data.js; a test compares them
+const CALENDAR_URL = 'https://www.uneswa.ac.sz/wp-content/uploads/2025/04/CALENDAR-2023-TO-2024.pdf';
 
-export { CALENDAR_EDITION };
-let byCode = null;
-const load = ()=>byCode ||= new Map(COURSE_ROWS.trim().split('\n').map(l=>{
+let byCode = null, fetching = null;
+export const coursesLoaded = ()=>!!byCode;
+export function loadCourses(){
+  fetching ||= import('./course-data.js').then(d=>{ byCode = parse(d.COURSE_ROWS); }).catch(err=>{ fetching = null; throw err; });
+  return fetching;
+}
+const load = ()=>byCode || new Map();
+const parse = rows=>new Map(rows.trim().split('\n').map(l=>{
   const [code, title, L, P, cr, page, pre] = l.split('|');
   const options = cr.split('/').map(Number);
   return [code, { code, title, lectures:Number(L), practicals:Number(P), credits:options.length === 1 && options[0] > 0 ? options[0] : null, creditOptions:options, page:Number(page), prerequisites:pre ? pre.split(' ') : [] }];

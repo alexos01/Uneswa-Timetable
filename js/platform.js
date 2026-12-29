@@ -2,6 +2,7 @@
    Capacitor shell on Android/iOS. Feature code calls these functions and never
    checks the platform itself. Native plugins are reached through registerPlugin()
    from the vendored @capacitor/core; on the web they are never called. */
+import { state } from './state.js';
 import { Capacitor, registerPlugin } from '../vendor/capacitor-core.js';
 
 export const isNative = Capacitor.isNativePlatform();
@@ -43,7 +44,7 @@ export async function initShell({ onBack, onResume } = {}){
     "Install app" button, which shows once the browser offers to install. */
 export function initWebApp(){
   if(isNative || !('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register('sw.js').catch(err=>console.warn('Service worker not registered', err));
+  keepOffline();
   const btn = document.getElementById('installBtn');
   if(!btn) return;
   let deferred = null;
@@ -59,6 +60,36 @@ export function initWebApp(){
     await deferred.userChoice.catch(()=>null);
     deferred = null; btn.hidden = true;
   };
+}
+
+/** Keeps the app's files on the device (sw.js) and moves to a new version when that disturbs nobody:
+    as the app opens, or once it is out of sight. */
+function keepOffline(){
+  const sw = navigator.serviceWorker, returning = !!sw.controller;
+  const busy = ()=>!!document.querySelector('dialog[open]') || [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea')].some(el=>el === document.activeElement || el.value !== el.defaultValue);
+  const start = async ()=>{
+    const reg = await sw.register('sw.js', { updateViaCache:'none' });
+    const swap = ()=>{ if(sw.controller) reg.waiting?.postMessage('use-new-version'); };
+    // The new version can take a while to get in (the browser waits for downloads under way). Start again with it
+    // only while the app is still opening or out of sight, never under someone's hands.
+    const opened = Date.now();
+    let changed = false;
+    const restart = ()=>{ if(changed && (document.hidden || (Date.now() - opened < 3000 && !busy()))){ changed = false; location.reload(); } };
+    sw.addEventListener('controllerchange', ()=>{ if(returning){ changed = true; restart(); } });
+    swap();
+    document.addEventListener('visibilitychange', ()=>{ if(document.hidden && !busy()){ swap(); restart(); } });
+    setInterval(()=>reg.update().catch(()=>{}), 60 * 60000); // for a page that stays open all day
+    await sw.ready;
+    setTimeout(()=>sw.controller?.postMessage('fetch-the-rest'), 10000);
+  };
+  const go = ()=>start().catch(err=>console.warn('Service worker not registered', err));
+  if(returning){ go(); return; }
+  // On a first visit the copy for offline use waits until they are signed in, or have been here a little while.
+  const opened = Date.now();
+  const wait = setInterval(()=>{
+    const settled = document.readyState === 'complete' && (state.loaded && (state.currentStudent || state.staff) || Date.now() - opened > 10000);
+    if(settled){ clearInterval(wait); setTimeout(go, 1500); }
+  }, 500);
 }
 
 export async function hideSplash(){

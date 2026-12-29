@@ -456,7 +456,7 @@ sequenceDiagram
   </ul>
   <h3>Web app: install, offline and push</h3>
   <ul>
-    <li><code>sw.js</code> keeps every app file. Files come from the network first, so a deploy reaches students on their next visit, and from the copy when the network is slow (4 s) or gone. A unit test fails if a new file isn't in its list. An <b>Install app</b> button shows when the browser offers it.</li>
+    <li><code>sw.js</code> keeps every app file and opens the app from that copy, so it starts at once on a slow connection. It holds a fingerprint of each file (<code>npm run files</code>). After a deploy the browser fetches only the changed files in the background, and the new version starts on the next visit. With migration 013 the timetable comes in one request (<code>app_start</code>), and only when it changed.</li>
     <li>The whole campus timetable is kept in IndexedDB after each load, so courses can be browsed and modules ticked with no connection. Student changes go to an outbox and are sent before anything else loads once the connection returns; the header shows how many are waiting.</li>
     <li>With reminders on and push configured, the browser subscribes to Web Push and stores the subscription with the student's sessions and lead time. The <code>send-push</code> Edge Function sends a push when a class notice or announcement is posted (database trigger) and the class reminders due each minute (<code>pg_cron</code>), following any late, cancelled or moved notice for the day. Tags match the in-page alerts, so the same alert never shows twice.</li>
     <li>On an iPhone, push needs the site added to the Home Screen first (iOS 16.4+).</li>

@@ -140,6 +140,8 @@ A class rep can set a scheme first, but can't change or remove one a lecturer or
 
 **Safer sign-in (migration 012).** Run `012_sign_in_security.sql` after 011. New student passwords need 8 characters and common ones are refused; one internet connection cannot guess passwords or look up numbers without end; a device unused for 120 days is signed out; and students can change their password under **Settings → Password and devices**. Passwords people already have keep working. If the limits ever get in the way of a busy campus, they are the numbers passed to `too_many` in that file.
 
+**Faster opening (migration 013).** Run `013_faster_loading.sql` after 012. The app then opens with one request (`app_start`) instead of about twelve, and downloads the timetable again only when it changed. It also adds missing indexes and accepts reminders only for real notification services. The app works before and after it. After changing any file the app loads, run `npm run files`: it updates the lists in `index.html` and `sw.js` (a test fails until you do).
+
 **PDF designs.** **Export PDF** (and Settings → Download PDF, and a course's download under Modules) asks which design to use, and remembers the choice:
 
 | Design | For |

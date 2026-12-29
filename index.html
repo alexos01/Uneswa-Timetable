@@ -22,12 +22,90 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>UNESWA Timetable</title>
-<script src="theme-boot.js"></script>
-<script src="consent-fonts.js"></script>
-<script src="vendor/supabase.js"></script>
-<script src="vendor/jspdf.umd.min.js"></script>
-<script src="vendor/jspdf.plugin.autotable.min.js"></script>
 <link rel="stylesheet" href="css/app.css">
+<link rel="preconnect" href="https://scmedarqqmpuhgdksthl.supabase.co" crossorigin>
+<script src="theme-boot.js"></script>
+<script src="consent-fonts.js" defer></script>
+<script src="vendor/supabase.js" defer></script>
+<!-- preload:start (npm run files) -->
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/config.js">
+<link rel="modulepreload" href="js/db.js">
+<link rel="modulepreload" href="js/render.js">
+<link rel="modulepreload" href="js/state.js">
+<link rel="modulepreload" href="js/lib/levels.js">
+<link rel="modulepreload" href="js/util.js">
+<link rel="modulepreload" href="js/views/staff.js">
+<link rel="modulepreload" href="js/lib/site.js">
+<link rel="modulepreload" href="js/views/staff-settings.js">
+<link rel="modulepreload" href="js/lib/theme.js">
+<link rel="modulepreload" href="js/views/admin-staff.js">
+<link rel="modulepreload" href="js/views/consent.js">
+<link rel="modulepreload" href="js/lib/consent.js">
+<link rel="modulepreload" href="js/views/prefs.js">
+<link rel="modulepreload" href="js/views/extras.js">
+<link rel="modulepreload" href="js/lib/extras.js">
+<link rel="modulepreload" href="js/lib/rotation.js">
+<link rel="modulepreload" href="js/lib/password.js">
+<link rel="modulepreload" href="js/views/admin-requests.js">
+<link rel="modulepreload" href="js/lib/feed.js">
+<link rel="modulepreload" href="js/lib/announcements.js">
+<link rel="modulepreload" href="js/lib/notices.js">
+<link rel="modulepreload" href="js/lib/workspaces.js">
+<link rel="modulepreload" href="js/views/student-session.js">
+<link rel="modulepreload" href="js/lib/courses.js">
+<link rel="modulepreload" href="js/lib/legal.js">
+<link rel="modulepreload" href="js/views/student.js">
+<link rel="modulepreload" href="js/views/directions.js">
+<link rel="modulepreload" href="js/lib/campus.js">
+<link rel="modulepreload" href="js/lib/campus-data.js">
+<link rel="modulepreload" href="js/student-token.js">
+<link rel="modulepreload" href="js/cache.js">
+<link rel="modulepreload" href="js/store.js">
+<link rel="modulepreload" href="js/sync.js">
+<link rel="modulepreload" href="js/lib/patient-fetch.js">
+<link rel="modulepreload" href="js/views/notices.js">
+<link rel="modulepreload" href="js/lib/modules.js">
+<link rel="modulepreload" href="js/platform.js">
+<link rel="modulepreload" href="vendor/capacitor-core.js">
+<link rel="modulepreload" href="js/push.js">
+<link rel="modulepreload" href="js/pdf.js">
+<link rel="modulepreload" href="js/lib/pdf-layout.js">
+<link rel="modulepreload" href="js/timetable-pdf.js">
+<link rel="modulepreload" href="js/lib/csv.js">
+<link rel="modulepreload" href="js/views/study-plan.js">
+<link rel="modulepreload" href="js/lib/studyplan.js">
+<link rel="modulepreload" href="js/views/planner.js">
+<link rel="modulepreload" href="js/views/week-view.js">
+<link rel="modulepreload" href="js/lib/weekview.js">
+<link rel="modulepreload" href="js/lib/agenda.js">
+<link rel="modulepreload" href="js/lib/tasks.js">
+<link rel="modulepreload" href="js/lib/subjects.js">
+<link rel="modulepreload" href="js/views/tasks.js">
+<link rel="modulepreload" href="js/views/settings.js">
+<link rel="modulepreload" href="js/views/moodle.js">
+<link rel="modulepreload" href="js/lib/moodle.js">
+<link rel="modulepreload" href="js/lib/ical.js">
+<link rel="modulepreload" href="js/lib/grades.js">
+<link rel="modulepreload" href="js/views/subnav.js">
+<link rel="modulepreload" href="js/lib/pages.js">
+<link rel="modulepreload" href="js/views/landing.js">
+<link rel="modulepreload" href="js/lib/reminders.js">
+<link rel="modulepreload" href="js/views/today.js">
+<link rel="modulepreload" href="js/views/study.js">
+<link rel="modulepreload" href="js/lib/focus.js">
+<link rel="modulepreload" href="js/lib/nudges.js">
+<link rel="modulepreload" href="js/views/progress.js">
+<link rel="modulepreload" href="js/views/grading.js">
+<link rel="modulepreload" href="js/views/documents.js">
+<link rel="modulepreload" href="js/lib/documents.js">
+<link rel="modulepreload" href="js/lib/calendar.js">
+<link rel="modulepreload" href="js/views/announcements.js">
+<link rel="modulepreload" href="js/views/onboarding.js">
+<link rel="modulepreload" href="js/views/footer.js">
+<link rel="modulepreload" href="js/reminders.js">
+<link rel="modulepreload" href="js/lib/launch.js">
+<!-- preload:end -->
 </head>
 <body>
 <div class="topbar">
@@ -41,7 +119,7 @@
   <nav class="tabs" id="tabs" aria-label="Workspaces"></nav>
   </div>
 </div>
-<main id="main"></main>
+<main id="main"><p class="opening">Opening your timetable…</p></main>
 <footer class="sitefooter" id="footer"></footer>
 <noscript><div class="card" style="max-width:520px;margin:40px auto;">UNESWA Timetable needs JavaScript. Turn it on in your browser settings and reload this page.</div></noscript>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

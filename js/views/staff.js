@@ -4,12 +4,10 @@ import { sb, loadStaff, isAdmin, isLecturer, isClassRep, ensureCampus, campusNam
 import { render, setTab } from '../render.js';
 import { state } from '../state.js';
 import { afterInsert, esc, toast } from '../util.js';
-import { renderAdmin } from './admin.js';
 import { loadRequestCount } from './admin-requests.js';
 import { signOutStudent } from './student-session.js';
 import { ROLE_LABEL } from './admin-staff.js';
-import { renderLecturer } from './lecturer.js';
-import { renderRep } from './rep.js';
+import { loadCourses } from '../lib/courses.js';
 import { recordAcceptance, termsLabel } from '../lib/legal.js';
 
 /* Staff sign-in and role routing
@@ -19,21 +17,37 @@ import { recordAcceptance, termsLabel } from '../lib/legal.js';
 const TAB_FOR = { lecturer:'lecturer', class_rep:'rep', campus_admin:'staff', super_admin:'staff' };
 const TAB_LABEL = { lecturer:'Lecturer', rep:'Class rep', staff:'Staff' };
 
+// Admin, lecturer and class rep pages are fetched when a staff member signs in: students never need them.
+let views = null, fetching = null;
+export function loadStaffViews(){
+  fetching ||= Promise.all([import('./admin.js'), import('./lecturer.js'), import('./rep.js'), loadCourses().catch(()=>{})])
+    .then(([a, l, r])=>{ views = { renderAdmin:a.renderAdmin, renderLecturer:l.renderLecturer, renderRep:r.renderRep }; })
+    .catch(err=>{ fetching = null; throw err; });
+  return fetching;
+}
+/** Draws a staff page, or a short message while its code is on the way. */
+function staffView(name){
+  if(views) return views[name]();
+  const wrap = document.createElement('div'); wrap.className = 'card'; wrap.innerHTML = '<p class="muted">Opening…</p>';
+  loadStaffViews().then(render, ()=>{ wrap.innerHTML = '<p>This page could not be loaded. Check your connection.</p><button class="btn">Try again</button>'; wrap.querySelector('button').onclick = ()=>render(); });
+  return wrap;
+}
+
 export function renderStaff(){
   if(!state.session) return renderSignIn('Staff sign in');
-  if(isAdmin()) return renderAdmin();
+  if(isAdmin()) return staffView('renderAdmin');
   if(isLecturer() || isClassRep()) return renderWrongTab();
   return renderNoRole();
 }
 
 /** The Lecturer and Class rep tabs, shown only to a signed-in lecturer or class rep. */
 export function renderRoleTab(role){
-  return role==='lecturer' ? renderLecturer() : renderRep();
+  return staffView(role==='lecturer' ? 'renderLecturer' : 'renderRep');
 }
 
 export async function afterSignIn(session){
   await loadStaff(session);
-  if(state.staff?.campus_id && state.staff.role!=='super_admin') await ensureCampus(state.staff.campus_id);
+  if(state.staff) await Promise.all([loadStaffViews().catch(()=>{}), ensureCampus(state.staff.role === 'super_admin' ? state.campusId : state.staff.campus_id || state.campusId)]);
   if(state.staff && ['campus_admin', 'super_admin'].includes(state.staff.role)) await loadRequestCount();
   if(state.staff && TAB_FOR[state.staff.role] && state.caps.campuses){ await setTab(TAB_FOR[state.staff.role]); return; }
   // One login: someone with no role yet is asked what they are.
