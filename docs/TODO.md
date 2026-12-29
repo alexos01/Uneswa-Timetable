@@ -4,15 +4,15 @@ The mobile app work is on `main`. The live site runs the new code in single-camp
 
 ## First: change the push webhook secret
 
-The real `send-push` secret was committed to this public repo on 19 Oct 2026. Until it's changed in Supabase, anyone who finds it can send notifications to every student with reminders on.
+The real `send-push` secret was committed to this public repo on 19 Oct 2026. It was replaced on 29 Dec 2026.
 
-- [ ] Follow [`push-secret.md`](push-secret.md). About ten minutes. **Still open:** a check on 28 Dec 2026 found the old secret still accepted.
+- [x] Follow [`push-secret.md`](push-secret.md). About ten minutes. Done 29 Dec 2026: the old secret is refused (401) and the new one works.
 
 ## Then: migration 009
 
-- [ ] In **SQL Editor**, run [`009_student_codes_and_push_scale.sql`](../supabase/migrations/009_student_codes_and_push_scale.sql). It stops anyone who knows a student number from claiming a record that has no password.
-- [ ] Then run [`010_school_register.sql`](../supabase/migrations/010_school_register.sql). It changes nothing yet: the registered-students-only switch stays off until the university supplies its list ([guide](school-register.md)).
-- [ ] Then run [`011_make_timetable.sql`](../supabase/migrations/011_make_timetable.sql). It adds **Make timetable** for admins ([guide](make-timetable.md)).
+- [x] In **SQL Editor**, run [`009_student_codes_and_push_scale.sql`](../supabase/migrations/009_student_codes_and_push_scale.sql). It stops anyone who knows a student number from claiming a record that has no password.
+- [x] Then run [`010_school_register.sql`](../supabase/migrations/010_school_register.sql). It changes nothing yet: the registered-students-only switch stays off until the university supplies its list ([guide](school-register.md)).
+- [x] Then run [`011_make_timetable.sql`](../supabase/migrations/011_make_timetable.sql). It adds **Make timetable** for admins ([guide](make-timetable.md)).
 - [x] Redeploy the push function: `npx supabase@latest functions deploy send-push --no-verify-jwt --project-ref scmedarqqmpuhgdksthl`. Done 29 Dec 2026, along with `moodle-calendar`, which had been deployed under a misspelled name.
 
 ## 1. Run the database migrations

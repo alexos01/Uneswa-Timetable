@@ -61,7 +61,7 @@ export function renderAdmin(){
       if(state.caps.v6) body.appendChild(await renderAdminRequests());
       if(state.caps.v5) body.appendChild(renderAdminApprovals());
     }
-    else if(state.adminTab==='students'){ await loadStudentsList(); body.appendChild(renderAdminStudents()); if(state.caps.v10) body.appendChild(await renderAdminRegister()); }
+    else if(state.adminTab==='students'){ await loadStudentsList(); if(state.caps.v10) body.appendChild(await renderAdminRegister()); body.appendChild(renderAdminStudents()); }
     else if(state.adminTab==='staffmgmt') body.appendChild(await renderAdminStaff());
     else body.appendChild(renderAdminSettings());
   });

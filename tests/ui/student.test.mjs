@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { startServer, launch, openApp, tables } from './helpers.mjs';
-import { legacySeed, ids } from './fixtures.mjs';
+import { legacySeed, ids, signedInAs, v11Seed } from './fixtures.mjs';
 
 let server, browser;
 before(async ()=>{ server = await startServer(); browser = await launch(); });
@@ -23,7 +23,7 @@ test('student registers, picks a course and sees the module in the weekly grid',
   await page.selectOption('#progSel', ids.BSC_CS);
   const rows = await page.locator('#modList .modrow').allTextContents();
   assert.equal(rows.length, 3, 'one row per module code, not per session');
-  assert.match(rows[0], /CSC111.*2 sessions/);
+  assert.match(rows[0], /CSC111.*2 classes a week/);
   await page.locator('#modList .modrow', { hasText:'CSC111' }).locator('input').check();
   await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
@@ -61,7 +61,7 @@ test('a class stored as hour slots shows once, and a subject filter hides other 
   await page.selectOption('#subjectSel', 'CHE');
   const rows = await page.locator('#modList .modrow').allTextContents();
   assert.equal(rows.length, 1, 'only chemistry is listed');
-  assert.match(rows[0], /CHE301.*2 sessions\/wk/, '4 hour slots are 2 classes: Tue 12:00-14:50 and Fri 12:00-12:50');
+  assert.match(rows[0], /CHE301.*2 classes a week/, '4 hour slots are 2 classes: Tue 12:00-14:50 and Fri 12:00-12:50');
   assert.match(rows[0], /Tue 12:00–14:50/);
 
   await page.locator('#modList .modrow', { hasText:'CHE301' }).locator('input').check();
@@ -187,4 +187,43 @@ test('the official timetable for a course and year downloads as PDF and CSV', as
     'MAT111,Thursday,15:00,15:50,MPH,B.Sc. Computer Science,Faculty of Science and Engineering',
   ].join('\r\n') + '\r\n', 'year 2 (CSC211) is left out');
   assert.deepEqual(errors, []);
+});
+
+test('modules are easy to read: the name, each class on its own line, and a button to remove one', async ()=>{
+  const seed = v11Seed();
+  seed.tables.students = [{ id:'202100123', name:'Test Student', campus_id:'kwaluseni', module_ids:[], semester_version:1, history:[], tasks:[], study_plan:[], extras:{} }];
+  const { page, errors } = await openApp(browser, server.url, seed, { localStorage:signedInAs(seed, '202100123') });
+  await page.click('[data-page=modules]');
+  await page.selectOption('#facSel', 'fac-sci'); await page.selectOption('#progSel', 'prog-bsc-cs');
+  const row = page.locator('#modList .modrow', { hasText:'CSC111' });
+  assert.equal(await row.locator('.modtitle').textContent(), 'Introduction to Computer Science');
+  assert.deepEqual(await row.locator('.sess').allTextContents(), ['Mon 08:00–08:50 SC.LEC.TH.I', 'Wed 10:00–10:50 SC.LEC.TH.I']);
+  assert.equal(await row.locator('.modadded').isVisible(), false);
+  assert.ok((await row.boundingBox()).height >= 48, 'big enough to tap');
+  await row.locator('input').check();
+  assert.equal(await row.locator('.modadded').isVisible(), true, 'says so in words, not only with a tick');
+  const mine = page.locator('.mymod', { hasText:'CSC111' });
+  assert.match(await mine.textContent(), /Introduction to Computer Science.*Mon 08:00–08:50/s);
+  page.once('dialog', d=>d.accept());
+  await mine.locator('[data-unregister]').click();
+  await page.waitForFunction(()=>!document.querySelector('.mymod'));
+  assert.equal(await row.locator('input').isChecked(), false);
+  assert.deepEqual((await tables(page)).students[0].module_ids, []);
+  assert.deepEqual(errors, []);
+});
+
+test('the words beside the Terms box can be read, in light and dark', async ()=>{
+  for(const theme of ['light', 'dark']){
+    const { page, context } = await openApp(browser, server.url, v11Seed(), { localStorage:{ uneswa_theme:theme } });
+    await page.fill('#gateId', '202100999'); await page.click('#gateGo'); await page.waitForSelector('#gateTerms');
+    const [text, back] = await page.evaluate(()=>{
+      const label = document.querySelector('.termsrow'); let e = label;
+      while(/rgba\(0, 0, 0, 0\)/.test(getComputedStyle(e).backgroundColor)) e = e.parentElement;
+      return [getComputedStyle(label).color, getComputedStyle(e).backgroundColor];
+    });
+    const lum = c=>{ const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(v=>{ v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const [hi, lo] = [lum(text), lum(back)].sort((a, b)=>b - a);
+    assert.ok((hi + 0.05) / (lo + 0.05) >= 4.5, `${theme}: ${text} on ${back}`);
+    await context.close();
+  }
 });

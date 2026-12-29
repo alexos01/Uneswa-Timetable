@@ -38,6 +38,8 @@ test('a super admin uploads the list in parts and switches it on', async ()=>{
   await openStudents(page, 'boss@test.local');
   assert.equal(await page.textContent('#regState'), 'Off');
   assert.equal(await page.isDisabled('#regSwitch'), true, 'nothing to switch on yet');
+  assert.match(await page.textContent('#regWhy'), /after you upload/, 'and it says why');
+  assert.equal(await page.evaluate(()=>document.querySelector('#adminBody .card').id), 'schoolRegister', 'at the top, not below hundreds of students');
   const csv = 'Student number,Full name,Private detail\n' + Array.from({ length:230 }, (_, i)=>`2021${10000 + i},Student ${i},ID${10000 + i}`).join('\n') + '\nbad!,X,\n';
   await page.setInputFiles('#regFile', { name:'list.csv', mimeType:'text/csv', buffer:Buffer.from(csv) });
   await page.click('#regUpload');
