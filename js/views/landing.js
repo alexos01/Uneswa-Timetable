@@ -10,11 +10,11 @@ import { PLACES } from '../lib/campus.js';
 // Copies of photos from the University of Eswatini website (uneswa.ac.sz), kept in img/uneswa/
 // so they always show, load fast, work offline and need no request to another site.
 export const PHOTOS = {
-  hero:          'img/uneswa/hero.jpg',
-  undergraduate: 'img/uneswa/undergraduate.jpg',
-  postgraduate:  'img/uneswa/postgraduate.jpg',
-  distance:      'img/uneswa/distance.jpg',
-  research:      'img/uneswa/research.jpg',
+  hero:          'img/uneswa/hero.webp',
+  undergraduate: 'img/uneswa/undergraduate.webp',
+  postgraduate:  'img/uneswa/postgraduate.webp',
+  distance:      'img/uneswa/distance.webp',
+  research:      'img/uneswa/research.webp',
 };
 
 const ICONS = {
@@ -50,7 +50,12 @@ export const FAQ = [
 ];
 
 const icon = name=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
-const photo = (src, cls)=>`<img class="${cls}" src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+// The photos come last: on a slow connection they would take room from the sign-in form and the timetable.
+function showPhotos(page, tries = 0){
+  if(!state.loaded && !state.offline && tries < 60){ setTimeout(()=>showPhotos(page, tries + 1), 250); return; }
+  if(page.isConnected) for(const img of page.querySelectorAll('img[data-src]')){ img.src = img.dataset.src; img.removeAttribute('data-src'); }
+}
+const photo = (src, cls)=>`<img class="${cls}" data-src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
 
 /** Wraps the sign-in form (`gate`) in the welcome page. */
 export function renderLanding(gate){
@@ -83,5 +88,6 @@ export function renderLanding(gate){
       ${FAQ.map(([q, a])=>`<details class="faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>`;
   page.querySelector('#herogate').appendChild(gate);
   page.querySelectorAll('img').forEach(img=>img.addEventListener('error', ()=>{ img.hidden = true; img.parentElement?.classList.add('nophoto'); }));
+  setTimeout(()=>showPhotos(page), 0);
   return page;
 }

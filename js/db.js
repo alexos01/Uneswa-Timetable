@@ -3,15 +3,54 @@ import { render, renderStatus } from './render.js';
 import { state } from './state.js';
 import { toast } from './util.js';
 import { dropQueued, flushOutbox, isNetworkError, queueStudent, saveOwnRecord } from './sync.js';
+import { isBusy, patientFetch } from './lib/patient-fetch.js';
 import { clearToken, getToken, setToken } from './student-token.js';
 
-export const sb = (SUPABASE_URL.includes('YOUR-PROJECT')) ? null : supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+export const sb = (SUPABASE_URL.includes('YOUR-PROJECT')) ? null : supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global:{ fetch: patientFetch((...a)=>fetch(...a)) } });
 
 /* Capability detection
    New code is pushed to the live site before the migrations are run, so every
    feature that needs a new table checks for it first. Without migration 001 the
    app behaves exactly as it did with one campus and one admin login. */
+/** Every feature up to a database version. */
+export function setCaps(version){
+  state.caps.campuses = state.caps.notices = true;
+  for(const k of Object.keys(state.caps)) if(/^v\d+$/.test(k)) state.caps[k] = version >= Number(k.slice(1));
+}
+
+/** Opens the app with one request (migration 013): what the database can do, the campuses, and the campus's
+    timetable and news, each only when it differs from the copy on this device. `light` leaves the timetable
+    out. Resolves to false when the database has no such function yet. */
+export async function startApp({ light = false } = {}){
+  if(!state.campusId) state.campusId = DEFAULT_CAMPUS;
+  const campus = state.campusId, have = state.feed?.campusId === campus ? state.feed : null;
+  const { data:j, error } = await sb.rpc('app_start', { p_campus:campus, p_core:have?.core ?? null, p_news:have?.news ?? null, p_light:light });
+  if(error){ if(error.code === 'PGRST202') return false; throw error; }
+  setCaps(j.schema);
+  state.campuses = j.campuses || [];
+  if(state.campusId !== campus) return true; // another campus was chosen while this was on its way
+  if(light){
+    if(!state.loaded && j.semester) state.meta = { ...state.meta, ...j.semester };
+    return true;
+  }
+  const { core, news } = j, now = Date.now();
+  if(core){
+    state.faculties = core.faculties; state.programmes = core.programmes; state.modules = core.modules; state.exams = core.exams;
+    state.documents = core.documents; state.gradingScale = core.scale || null; state.moduleGrading = core.grading;
+    state.meta = core.settings || { semester:'Not set yet', updated_at:null, semester_version:1 };
+  }
+  if(news){ state.announcements = news.announcements; state.notices = news.notices; }
+  state.announcements = state.announcements.filter(x=>!x.expires_at || new Date(x.expires_at).getTime() > now);
+  state.notices = state.notices.filter(n=>n.notice_date >= todayIso(-1));
+  state.feed = { campusId:campus, core:j.core_version, news:j.news_version };
+  state.loaded = 'feed';
+  state.checkedAt = new Date().toISOString();
+  if(core || news || !state.loadedAt){ state.loadedAt = state.checkedAt; state.loads++; }
+  return true;
+}
+
 export async function detectCapabilities(){
+  for(const k of Object.keys(state.caps)) state.caps[k] = false; // forget what was only assumed
   const c = await sb.from('campuses').select('*').order('sort');
   if(c.error && isNetworkError(c.error)) throw c.error;
   state.caps.campuses = !c.error;
@@ -33,6 +72,7 @@ export async function detectCapabilities(){
     state.caps.v10 = !v.error && v.data >= 10; // the school register, off until switched on (migration 010)
     state.caps.v11 = !v.error && v.data >= 11; // making a timetable from an earlier one (migration 011)
     state.caps.v12 = !v.error && v.data >= 12; // safer sign-in, students change their own password (migration 012)
+    state.caps.v13 = !v.error && v.data >= 13; // opening the app with one request (migration 013)
   }
   return state.caps;
 }
@@ -104,7 +144,14 @@ function todayIso(offsetDays=0){
   return d.toISOString().slice(0,10);
 }
 
-export async function loadAll(){
+let loading = null; // the load under way, so a sign-in in the meantime can wait for it
+/** Loads the campus's timetable. Staff read the tables, which also hold what only they may see (groups waiting for approval). */
+export function loadAll(){
+  const run = (async ()=>{ if(!(state.caps.v13 && !state.staff && await startApp())) await loadTables(); })();
+  loading = run;
+  return run.finally(()=>{ if(loading === run) loading = null; });
+}
+async function loadTables(){
   if(!state.campusId) state.campusId = DEFAULT_CAMPUS;
   const byCampus = state.caps.campuses ? (q=>q.eq('campus_id', state.campusId)) : null;
   const settingsQuery = state.caps.campuses
@@ -140,7 +187,8 @@ export async function loadAll(){
     state.documents = d.data || [];
   } else state.documents = [];
   await loadGrading();
-  state.loadedAt = new Date().toISOString();
+  state.loadedAt = state.checkedAt = new Date().toISOString();
+  state.loaded = 'tables'; state.feed = null; state.loads++;
 }
 
 /** The campus GPA scale and the modules' official marking schemes (migration 008). */
@@ -155,9 +203,11 @@ export async function loadGrading(){
   state.moduleGrading = m.data || [];
 }
 
-/** Switches the loaded campus (reloads data only if it changed). */
+/** Switches the loaded campus (reloads data only if it changed, is not here yet, or staff need more of it). */
 export async function ensureCampus(id){
-  if(!state.caps.campuses || !id || id===state.campusId) return false;
+  if(!state.caps.campuses || !id) return false;
+  if(loading) await loading.catch(()=>{});
+  if(id===state.campusId && state.loaded && !(state.staff && state.loaded === 'feed')) return false;
   const previous = state.campusId;
   state.campusId = id;
   state.pickLevel = ''; state.pickFaculty = ''; state.pickProgramme = ''; state.pickYear = ''; state.pickSubject = '';
@@ -167,8 +217,10 @@ export async function ensureCampus(id){
 }
 
 let refreshTimer = null;
+const REFRESH_SPREAD_MS = 8000;
 // Bulk imports fire one realtime event per row; coalesce them into a single reload.
-export function scheduleRefresh(delay=600){
+// Students wait a random few seconds as well: otherwise every open phone would ask at the same moment.
+export function scheduleRefresh(delay = state.staff ? 600 : 600 + Math.random() * REFRESH_SPREAD_MS){
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(()=>refreshAndRender(), delay);
 }
@@ -185,15 +237,16 @@ export function subscribeRealtime(){
   for(const table of tables){
     ch.on('postgres_changes', {event:'*', schema:'public', table}, ()=>scheduleRefresh());
   }
-  ch.subscribe();
+  ch.subscribe(status=>{ state.live = status === 'SUBSCRIBED'; }); // the free plan allows 200 at once; the rest check now and then (js/main.js)
 }
 export async function refreshAndRender(){
-  const prevVersion = state.meta.semester_version;
+  const prevVersion = state.meta.semester_version, prevLoads = state.loads;
   try{ await flushOutbox(sb); await loadAll(); state.offline = false; }catch(err){ console.error(err); return; }
   if(state.currentStudent && state.meta.semester_version !== prevVersion){
     const wasReset = checkSemesterReset(state.currentStudent);
     if(wasReset){ await saveStudent(state.currentStudent); state.resetNotice = true; }
   }
+  if(state.loads === prevLoads){ renderStatus(); return; } // nothing new: leave the page alone
   render();
   document.dispatchEvent(new CustomEvent('timetable:changed'));
 }
@@ -245,7 +298,8 @@ async function saveStudentNow(student){
     if(!error) await dropQueued(row); // an older change still waiting must not be sent over this one
     if(!error){ state.lastSyncedAt = new Date().toISOString(); document.dispatchEvent(new CustomEvent('student:saved', { detail:data })); return keepSaved(data, row); }
     if(!isNetworkError(error)){ console.error(error); toast('Could not save: '+error.message); return null; }
-    goneOffline();
+    if(isBusy(error)) toast('The timetable is very busy. Your change is saved on this device and will be sent later.');
+    else goneOffline();
   }
   await queueStudent(row);
   renderStatus(); // "1 change waiting to sync": the page itself was redrawn before the save

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "serve": "node scripts/serve.mjs",
+    "files": "node scripts/app-files.mjs",
     "build": "node scripts/build-www.mjs",
     "vendor": "node scripts/vendor.mjs",
     "sync": "npm run build && npx cap sync",

@@ -5,6 +5,7 @@ import { getToken } from '../student-token.js';
 import { afterSignIn, renderVerifyEmail } from './staff.js';
 import { cachedStudent } from '../cache.js';
 import { isNetworkError } from '../sync.js';
+import { BUSY_MESSAGE, isBusy } from '../lib/patient-fetch.js';
 import { renderNoticeList } from './notices.js';
 import { isNative, requestNotificationPermission } from '../platform.js';
 import { pushAvailable } from '../push.js';
@@ -36,7 +37,7 @@ import { colorsFor } from '../lib/subjects.js';
 import { examsFor, dateOf, isoOf, mondayOf } from '../lib/weekview.js';
 import { nextExam } from '../lib/agenda.js';
 import { renderOfficialDocuments } from './documents.js';
-import { CALENDAR_EDITION, calendarPage, courseInfo, courseSummary, courseTitle, totalCredits } from '../lib/courses.js';
+import { loadCourses, coursesLoaded, CALENDAR_EDITION, calendarPage, courseInfo, courseSummary, courseTitle, totalCredits } from '../lib/courses.js';
 import { mergeSessions, searchModules, sortSessions, subjectOf } from '../lib/modules.js';
 import { buildCalendar } from '../lib/calendar.js';
 import { changeFor, formatDay, localIsoDate, noticeSummary, noticesFor } from '../lib/notices.js';
@@ -119,7 +120,7 @@ export function signInError(r){
 
 /** Signed in: open the student's timetable on their campus. */
 async function enterTimetable(student){
-  if(state.caps.campuses && student.campus_id) await ensureCampus(student.campus_id);
+  await Promise.all([loadCourses().catch(()=>{}), state.caps.campuses && student.campus_id && ensureCampus(student.campus_id)]);
   const wasReset = checkSemesterReset(student);
   if(wasReset) await saveStudent(student); else state.currentStudent = student;
   if(!state.currentStudent) return; // signed out again while saving
@@ -246,6 +247,7 @@ function renderPasswordGate(){
           gateStep = { id, campus, ...gate }; render();
         }
         catch(err){
+          if(isBusy(err)) return fail(BUSY_MESSAGE);
           if(isNetworkError(err)){ goneOffline(); return fail("You're offline. Connect to the internet to sign in."); }
           fail(err.code === 'PT429' ? err.message : 'Could not check your student number: '+err.message);
         }
@@ -268,7 +270,8 @@ function renderPasswordGate(){
         if(choosing) recordAcceptance();
         await enterTimetable(r.student);
       }catch(err){
-        if(isNetworkError(err)){ goneOffline(); return fail("You're offline. Connect to the internet to sign in."); }
+        if(isBusy(err)) return fail(BUSY_MESSAGE);
+          if(isNetworkError(err)){ goneOffline(); return fail("You're offline. Connect to the internet to sign in."); }
         fail('Could not sign in: '+err.message);
       }
     };
@@ -346,6 +349,7 @@ function renderAddRole(){
 export function renderStudent(){
   const wrap = document.createElement('div');
   const student = state.currentStudent;
+  if(student && !coursesLoaded()) loadCourses().then(render, ()=>{}); // course titles and credits
   if(!student && state.session && state.caps.v6){ wrap.appendChild(renderLinkStudent()); return wrap; } // signed in with an email, no student number yet
   if(student && state.addingRole && !state.session && state.caps.v6){ wrap.appendChild(renderAddRole()); return wrap; }
   if(!student){ wrap.appendChild(renderLanding(renderStudentGate())); return wrap; }

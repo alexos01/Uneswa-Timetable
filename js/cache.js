@@ -23,11 +23,11 @@ export async function saveSnapshot(){
       caps: state.caps, campuses: state.campuses, meta: state.meta,
       faculties: state.faculties, programmes: state.programmes, modules: state.modules, exams: state.exams,
       notices: state.notices, announcements: state.announcements, documents: state.documents,
-      gradingScale: state.gradingScale, moduleGrading: state.moduleGrading,
+      gradingScale: state.gradingScale, moduleGrading: state.moduleGrading, feed: state.feed, loaded: state.loaded,
     });
   }
   if(s) await store.set(studentKey(s.id), s);
-  await store.set(LAST, { campusId: state.campusId, studentId: s ? s.id : null });
+  await store.set(LAST, { campusId: state.campusId, studentId: s ? s.id : null, checkedAt: state.checkedAt });
 }
 
 /** The student record kept on the device, or null. */
@@ -45,11 +45,12 @@ export async function restoreSnapshot(studentId){
     faculties: snap.faculties, programmes: snap.programmes, modules: snap.modules, exams: snap.exams,
     notices: snap.notices, announcements: snap.announcements, documents: snap.documents || [],
     gradingScale: snap.gradingScale || null, moduleGrading: snap.moduleGrading || [],
-    offline: true, loadedAt: snap.savedAt,
+    offline: true, loadedAt: snap.savedAt, feed: snap.feed || null, loaded: snap.loaded || 'tables',
+    checkedAt: last.campusId === campusId && last.checkedAt || snap.savedAt,
   });
   if(student){ state.currentStudent = student; state.currentStudentId = student.id; }
   savedLoad = `${campusId}|${snap.savedAt}`;
-  return snap.savedAt;
+  return state.checkedAt;
 }
 
 /** Older app versions kept only the student's own sessions in localStorage. */

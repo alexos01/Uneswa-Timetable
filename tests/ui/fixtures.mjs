@@ -135,6 +135,13 @@ export function v9Seed(){
   return s;
 }
 
+/** After migration 013: the app opens with one request. */
+export function v13Seed(){
+  const s = v12Seed();
+  s.schemaVersion = 13;
+  return s;
+}
+
 /** After migration 012: safer sign-in, students change their own password. */
 export function v12Seed(){
   const s = v11Seed();

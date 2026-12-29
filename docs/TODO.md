@@ -14,6 +14,7 @@ The real `send-push` secret was committed to this public repo on 19 Oct 2026. It
 - [x] Then run [`010_school_register.sql`](../supabase/migrations/010_school_register.sql). It changes nothing yet: the registered-students-only switch stays off until the university supplies its list ([guide](school-register.md)).
 - [x] Then run [`011_make_timetable.sql`](../supabase/migrations/011_make_timetable.sql). It adds **Make timetable** for admins ([guide](make-timetable.md)).
 - [ ] Then run [`012_sign_in_security.sql`](../supabase/migrations/012_sign_in_security.sql). It makes signing in safer: better passwords, limits on guessing, and students can change their own password.
+- [x] (Done 29 Dec 2026) Then run [`013_faster_loading.sql`](../supabase/migrations/013_faster_loading.sql) and deploy `send-push` again. Opening the app becomes one request, and reminders go only to real notification services.
 - [x] Redeploy the push function: `npx supabase@latest functions deploy send-push --no-verify-jwt --project-ref scmedarqqmpuhgdksthl`. Done 29 Dec 2026, along with `moodle-calendar`, which had been deployed under a misspelled name.
 
 ## 1. Run the database migrations

@@ -1,41 +1,26 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
-import { join, relative, sep } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { appFiles, newIndex, newWorker, startModules } from '../../scripts/app-files.mjs';
 
-const root = fileURLToPath(new URL('../..', import.meta.url));
+const read = f=>readFileSync(fileURLToPath(new URL('../../' + f, import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
 
-async function walk(dir){
-  const out = [];
-  for(const e of await readdir(join(root, dir), { withFileTypes:true })){
-    const p = join(dir, e.name);
-    if(e.isDirectory()) out.push(...await walk(p)); else out.push(p);
-  }
-  return out;
-}
-
-async function appFiles(){
-  const src = await readFile(join(root, 'sw.js'), 'utf8');
-  const list = /const APP_FILES = \[([\s\S]*?)\];/.exec(src)[1];
-  return [...list.matchAll(/'([^']+)'/g)].map(m=>m[1]);
-}
-
-test('the service worker caches every file the app loads', async ()=>{
-  const cached = new Set(await appFiles());
-  const needed = [
-    ...(await walk('js')), ...(await walk('css')), ...(await walk('icons')), ...(await walk('img')),
-    ...(await walk('vendor')).filter(f=>f.endsWith('.js')),
-    'index.html', 'manifest.webmanifest',
-  ].map(f=>relative('.', f).split(sep).join('/')); // sw.js uses "/" on every OS
-  const missing = needed.filter(f=>!cached.has(f));
-  assert.deepEqual(missing, [], 'add these to APP_FILES in sw.js');
+test('the file lists are up to date', ()=>{
+  assert.equal(read('index.html'), newIndex(read('index.html')), 'run `npm run files`');
+  assert.equal(read('sw.js'), newWorker(read('sw.js')), 'run `npm run files`');
+  assert.ok(read('index.html').includes('<link rel="modulepreload" href="js/views/student.js">'));
+  assert.match(read('sw.js'), /'js\/main\.js': '\w{10}'/);
+  assert.match(read('sw.js'), /'vendor\/jspdf\.umd\.min\.js': '\w{10}'/);
 });
 
-test('the service worker lists no file that does not exist', async ()=>{
-  const { access } = await import('node:fs/promises');
-  for(const f of await appFiles()){
-    if(f === './') continue;
-    await access(join(root, f)).catch(()=>assert.fail(`sw.js lists ${f}, which does not exist`));
-  }
+test('every file the app needs to open is in the offline copy', ()=>{
+  const { first } = appFiles(), kept = new Set(first.map(([f])=>f));
+  for(const f of [...startModules(), 'index.html', 'css/app.css', 'vendor/supabase.js', 'js/lib/course-data.js', 'js/views/admin.js']) assert.ok(kept.has(f), f);
+});
+
+test('a student\'s first visit does not wait for staff pages, the course list or the PDF tool', ()=>{
+  const up = startModules().join(' ');
+  for(const f of ['admin.js', 'admin-make.js', 'ai-import.js', 'lecturer.js', 'scheduler.js', 'course-data.js']) assert.ok(!up.includes(f), `${f} is fetched up front`);
+  assert.doesNotMatch(read('index.html'), /jspdf/);
 });

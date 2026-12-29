@@ -97,7 +97,7 @@ export function renderSettings(student, { exportPdf, exportCalendar } = {}){
       ${section('device', 'Sync and this device', `
         <div class="kv"><span>Connection</span><b>${state.offline ? 'Offline' : 'Online'}</b></div>
         <div class="kv"><span>Last synced</span><b>${esc(savedOn(state.lastSyncedAt))}</b></div>
-        <div class="kv"><span>Timetable last updated</span><b>${esc(savedOn(state.loadedAt))}</b></div>
+        <div class="kv"><span>Timetable last updated</span><b>${esc(savedOn(state.checkedAt || state.loadedAt))}</b></div>
         ${state.pendingSync ? `<div class="kv"><span>Waiting to sync</span><b>${state.pendingSync} change${state.pendingSync > 1 ? 's' : ''}</b></div>` : ''}
         <div class="muted" style="margin:8px 0;">Sign in with the same student number on your phone and computer: a change on one shows on the others within seconds. A copy is also kept on this device, so it opens with no connection.</div>
         <div class="row" style="margin-bottom:8px;"><button class="btn secondary" id="setSyncNow" ${state.offline ? 'disabled' : ''}>Sync now</button></div>

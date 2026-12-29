@@ -64,6 +64,7 @@ before(async ()=>{
     req.on('end', ()=>{
       const who = new URL(req.url, 'https://x').pathname.split('/')[2];
       pushes.push({ who, headers: req.headers, body: Buffer.concat(chunks) });
+      if(who === 'silent') return; // never answers
       res.writeHead(who === 'gone' ? 410 : 201); res.end();
     });
   });
@@ -99,7 +100,7 @@ before(async ()=>{
   fn = spawn('deno', ['run', '--allow-net', '--allow-env', '--allow-read', '--allow-sys', '--config', 'supabase/functions/send-push/deno.json', 'supabase/functions/send-push/index.ts'], {
     cwd: root, stdio:['ignore', 'pipe', 'pipe'],
     env: { ...process.env, NODE_EXTRA_CA_CERTS: join(tls.dir, 'cert.pem'), DENO_SERVE_ADDRESS:`tcp:127.0.0.1:${port}`, SUPABASE_URL: base, SUPABASE_SERVICE_ROLE_KEY:'service-key',
-      VAPID_SUBJECT:'mailto:test@example.com', VAPID_PUBLIC_KEY: b64u(vapid.getPublicKey()), VAPID_PRIVATE_KEY: b64u(vapid.getPrivateKey()),
+      PUSH_TEST_HOST: new URL(pushBase).host, PUSH_TIMEOUT_MS:'5000', VAPID_SUBJECT:'mailto:test@example.com', VAPID_PUBLIC_KEY: b64u(vapid.getPublicKey()), VAPID_PRIVATE_KEY: b64u(vapid.getPrivateKey()),
       PUSH_WEBHOOK_SECRET: SECRET },
   });
   fn.stderr.on('data', d=>process.env.DEBUG && process.stderr.write(d));
@@ -177,5 +178,17 @@ test('a notice reaches every subscriber when there are more than 1,000', async (
   const res = await call({ type:'INSERT', table:'class_notices', record:{ id:'n3', campus_id:'kwaluseni', code:'CSC111', kind:'cancelled', notice_date: eswatiniNow().iso } });
   assert.deepEqual(await res.json(), { sent:1203, removed:0, failed:0 });
   assert.equal(new Set(pushes.map(p=>p.who)).size, 1203);
+  subs = few;
+});
+
+test('addresses that are not a notification service are never called, and a silent one does not hold up the rest', async ()=>{
+  const few = subs; pushes.length = 0;
+  const other = `http://127.0.0.1:${mock.address().port}/push/inside`;
+  subs = [{ ...few[0], endpoint:`${pushBase}/push/silent` }, { ...few[0], endpoint:other }, { ...few[0], endpoint:pushBase.replace('localhost', '127.0.0.1') + '/push/stranger' }, few[0]];
+  const t0 = Date.now();
+  const res = await call({ type:'INSERT', table:'class_notices', record:{ id:'n4', campus_id:'kwaluseni', code:'CSC111', kind:'cancelled', notice_date: eswatiniNow().iso } });
+  assert.deepEqual(await res.json(), { sent:1, removed:0, failed:3 });
+  assert.ok(Date.now() - t0 < 15000);
+  assert.deepEqual(pushes.map(p=>p.who).sort(), ['alive', 'silent']);
   subs = few;
 });

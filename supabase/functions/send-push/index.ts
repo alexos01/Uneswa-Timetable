@@ -54,16 +54,31 @@ async function dueSubscriptions(now: Date): Promise<Sub[]> {
   }
 }
 
+// Only the browsers' own notification services: this server must never call an address someone made up.
+// The same list is in migration 013 (is_push_service), which refuses new ones; this covers older rows.
+const PUSH_HOST = /^https:\/\/(fcm\.googleapis\.com|([a-z0-9-]+\.)*(push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com))\//;
+const TEST_HOST = Deno.env.get('PUSH_TEST_HOST'); // the tests' own notification service; not set anywhere else
+const known = (url: string) => PUSH_HOST.test(url) || (!!TEST_HOST && url.startsWith(`https://${TEST_HOST}/`));
+const SEND_TIMEOUT_MS = Number(Deno.env.get('PUSH_TIMEOUT_MS')) || 10000; // one slow address must not hold up everyone else's reminder
+
+// web-push has a timeout option, but it does nothing on this server.
+function inTime<T>(work: Promise<T>): Promise<T> {
+  let timer: number;
+  const late = new Promise<T>((_, no) => { timer = setTimeout(() => no(new Error('no answer in time')), SEND_TIMEOUT_MS); });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 async function send(targets: { sub: Sub; message: Message }[]) {
   let sent = 0;
   const gone: string[] = [];
   const one = async ({ sub, message }: { sub: Sub; message: Message }) => {
+    if (!known(sub.endpoint)) return;
     try {
-      await webpush.sendNotification(
+      await inTime(webpush.sendNotification(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
         JSON.stringify(message),
         { TTL: 60 * 60, urgency: 'high', topic: message.tag.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) },
-      );
+      ));
       sent++;
     } catch (err) {
       const status = (err as { statusCode?: number }).statusCode;

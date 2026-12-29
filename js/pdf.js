@@ -15,6 +15,14 @@ const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday
 const hhmm = m=>`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const timeSpan = s=>`${s.start_time || ''}${s.end_time ? '–' + s.end_time : ''}`;
 
+/* jsPDF is 144 KB compressed, so it is only fetched when someone asks for a PDF. */
+let fetching = null;
+function loadJsPdf(){
+  const add = src=>new Promise((ok, no)=>{ const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ()=>no(new Error('Could not load ' + src)); document.head.append(s); });
+  fetching ||= (window.jspdf ? Promise.resolve() : add('vendor/jspdf.umd.min.js').then(()=>add('vendor/jspdf.plugin.autotable.min.js'))).catch(err=>{ fetching = null; throw err; });
+  return fetching;
+}
+
 /** A small drawing kit over jsPDF, bound to one design. */
 function pen(doc, d){
   const fill = c=>doc.setFillColor(...hex(c)), draw = c=>doc.setDrawColor(...hex(c)), color = c=>doc.setTextColor(...hex(c));
@@ -278,9 +286,13 @@ function choose({ heading, filename, make }){
   dlg.querySelectorAll('input[name=pdfDesign]').forEach(r=>r.addEventListener('change', ()=>{
     dlg.querySelectorAll('.pdfdesign').forEach(l=>l.classList.toggle('on', l.dataset.design === r.value && r.checked));
   }));
-  dlg.querySelector('#pdfGo').onclick = async ()=>{
+  loadJsPdf().catch(()=>{}); // ready by the time a design is chosen
+  dlg.querySelector('#pdfGo').onclick = async e=>{
     const id = dlg.querySelector('input[name=pdfDesign]:checked')?.value || current;
     keepDesign(id);
+    e.target.disabled = true;
+    try{ await loadJsPdf(); }
+    catch{ e.target.disabled = false; toast('Could not load the PDF tool. Check your connection and try again.'); return; }
     dlg.close();
     await save(make(id), filename(id));
   };

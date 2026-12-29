@@ -311,6 +311,7 @@ test('welcome page: photos (saved in the app, so they always show), sections and
   assert.equal(await page.locator('#herogate #gateForm').count(), 1, 'the sign-in form sits inside the header');
   assert.deepEqual(await page.$$eval('.lsection h2', h=>h.map(x=>x.textContent)), ['Lost on campus?', 'What you get', 'For every kind of student', 'How it works', 'Questions']);
   assert.equal(await page.locator('.featuregrid .feature').count(), 7);
+  await page.waitForFunction(()=>!document.querySelector('.landing img[data-src]')); // they wait for the timetable
   const srcs = await page.$$eval('.landing img', i=>i.map(x=>x.src));
   assert.ok(srcs.length >= 5 && srcs.every(s=>s.startsWith(server.url + 'img/uneswa/') || s.startsWith(server.url + 'campus/photos/')), String(srcs));
   await page.waitForFunction(()=>[...document.querySelectorAll('.landing img')].every(i=>i.complete && i.naturalWidth > 600), null, { timeout:8000 });

@@ -69,7 +69,7 @@ select public.t_expect('luyengo admin cannot assign on kwaluseni', :ladmin, $q$i
 -- Anonymous students
 select public.t_expect('anon reads modules', null, $q$select * from public.modules$q$, 'rows:2');
 select public.t_expect('anon cannot insert modules', null, $q$insert into public.modules (code, campus_id) values ('X','kwaluseni')$q$, 'error:42501');
-select public.t_expect('anon cannot update modules', null, $q$update public.modules set venue='x'$q$, 'rows:0');
+select public.t_expect('anon cannot update modules', null, $q$update public.modules set venue='x'$q$, 'error:42501');
 -- Since migration 004 students go through student_sign_in() and friends (30_v4_test.sql);
 -- the table itself is closed to anon.
 insert into public.students (id, name, campus_id) values ('202200001','New','luyengo');

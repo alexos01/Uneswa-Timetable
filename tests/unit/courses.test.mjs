@@ -1,8 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calendarPage, courseInfo, courseSummary, courseworkShare, totalCredits } from '../../js/lib/courses.js';
+import { CALENDAR_EDITION, calendarPage, loadCourses, courseInfo, courseSummary, courseworkShare, totalCredits } from '../../js/lib/courses.js';
 import { DEFAULT_SCALE, bandFor, degreeClass, effectiveSchemes, gpaEstimate } from '../../js/lib/grades.js';
 import { searchModules } from '../../js/lib/modules.js';
+
+import * as data from '../../js/lib/course-data.js';
+await loadCourses();
+
+test('courses.js names the same Calendar as the data', ()=>{
+  assert.equal(CALENDAR_EDITION, data.CALENDAR_EDITION);
+  assert.ok(calendarPage({ page:1 }).startsWith(data.CALENDAR_URL + '#'), 'copy CALENDAR_URL from course-data.js into courses.js');
+});
 
 test('courses match what the Calendar prints', ()=>{
   const c = courseInfo('CSC213');

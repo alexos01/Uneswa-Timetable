@@ -1,5 +1,6 @@
 // Shared harness for UI tests: serves the repo, launches Chromium and swaps
 // vendor/supabase.js for the in-memory fake so tests never touch live data.
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -11,14 +12,20 @@ const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const types = { '.html':'text/html', '.js':'text/javascript', '.mjs':'text/javascript', '.css':'text/css', '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png', '.webmanifest':'application/manifest+json' };
 
 export async function startServer(){
+  const seen = [], instead = {}; // the path of every request, and text to serve in place of a file ('/sw.js')
+  // The service worker keeps only files with the listed fingerprint, so it is told about the stand-in too.
+  const text = async f=>(await readFile(join(root, f), 'utf8')).replace(/\r\n/g, '\n'), fake = await text('tests/ui/fake-supabase.js');
+  instead['/vendor/supabase.js'] = fake;
+  instead['/sw.js'] = (await text('sw.js')).replace(/('vendor\/supabase\.js': ')\w+/, `$1${createHash('sha256').update(fake).digest('hex').slice(0, 10)}`);
   const server = createServer(async (req, res)=>{
+    seen.push(new URL(req.url, 'http://x').pathname);
     let file = join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
     if((await stat(file).catch(()=>null))?.isDirectory()) file = join(file, 'index.html');
-    try{ const body = await readFile(file); res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }); res.end(body); }
+    try{ const body = instead[new URL(req.url, 'http://x').pathname] ?? await readFile(file); res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' }); res.end(body); }
     catch{ res.writeHead(404); res.end(); }
   });
   await new Promise(r=>server.listen(0, r));
-  return { url:`http://localhost:${server.address().port}/`, close:()=>new Promise(r=>server.close(r)) };
+  return { seen, instead, url:`http://localhost:${server.address().port}/`, close:()=>new Promise(r=>server.close(r)) };
 }
 
 function chromiumPath(){

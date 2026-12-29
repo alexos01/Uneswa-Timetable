@@ -45,18 +45,18 @@ select public.t_expect('rep cannot edit admin announcements', :rep, $q$update pu
 select public.t_expect('campus admin can still post course announcements', :kadmin, format($q$insert into public.announcements (campus_id, programme_id, title) values ('kwaluseni', %s, 'BCom only')$q$, quote_literal(:bcom)), 'rows:1');
 
 -- Push subscriptions
-select public.t_expect('anon saves a push subscription', null, $q$select public.save_push_subscription('https://push.example/abc','key','auth','kwaluseni','202100123',(select array_agg(id) from public.modules where code in ('CSC111','ACF111')),10,true)$q$, 'rows:1');
+select public.t_expect('anon saves a push subscription', null, $q$select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/abc',repeat('K', 87),repeat('a', 22),'kwaluseni','202100123',(select array_agg(id) from public.modules where code in ('CSC111','ACF111')),10,true)$q$, 'rows:1');
 do $$ begin
-  if (select codes from public.push_subscriptions where endpoint = 'https://push.example/abc') <> array['ACF111','CSC111'] then
+  if (select codes from public.push_subscriptions where endpoint = 'https://fcm.googleapis.com/fcm/send/abc') <> array['ACF111','CSC111'] then
     raise exception 'FAIL subscription codes derived from module ids';
   end if;
   raise notice 'ok  subscription codes derived from module ids';
 end $$;
-select public.t_expect('anon updates the same subscription', null, $q$select public.save_push_subscription('https://push.example/abc','key2','auth','kwaluseni','202100123','{}',15,false)$q$, 'rows:1');
-select public.t_expect('only https endpoints', null, $q$select public.save_push_subscription('http://push.example/x','k','a','kwaluseni',null,'{}')$q$, 'error:23514');
+select public.t_expect('anon updates the same subscription', null, $q$select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/abc',repeat('L', 87),repeat('a', 22),'kwaluseni','202100123','{}',15,false)$q$, 'rows:1');
+select public.t_expect('only https endpoints', null, $q$select public.save_push_subscription('http://push.example/x','k','a','kwaluseni',null,'{}')$q$, 'error:22023');
 select public.t_expect('anon cannot read subscriptions', null, $q$select * from public.push_subscriptions$q$, 'error:42501');
 select public.t_expect('staff cannot read subscriptions', :kadmin, $q$select * from public.push_subscriptions$q$, 'error:42501');
-select public.t_expect('anon deletes by endpoint', null, $q$select public.delete_push_subscription('https://push.example/abc')$q$, 'rows:1');
+select public.t_expect('anon deletes by endpoint', null, $q$select public.delete_push_subscription('https://fcm.googleapis.com/fcm/send/abc')$q$, 'rows:1');
 do $$ begin
   if exists (select 1 from public.push_subscriptions) then raise exception 'FAIL subscription not deleted'; end if;
   raise notice 'ok  subscription deleted';
