@@ -46,9 +46,18 @@ export function myModules(student){ return state.modules.filter(m => (student.mo
 /** The classes the student attends: back-to-back hours joined into one block. Use for anything shown or scheduled. */
 export function mySessions(student){ return mergeSessions(myModules(student)); }
 
-/** "Mon 08:00–09:50 · G.005" for each class, joined for a module row. Groups and staff timetables add the lecturer. */
-function sessionSummary(blocks){
-  return blocks.map(s=>`${s.day.slice(0,3)} ${s.start_time}–${s.end_time||''} · ${s.venue||'TBC'}${s.lecturer ? ` · ${s.lecturer}` : ''}`).join(' · ');
+/** When and where a module meets, one class to a line. Groups and staff timetables add the lecturer. */
+function sessionLines(blocks){
+  return `<div class="meta">${blocks.map(s=>`<div class="sess"><b>${esc(s.day.slice(0,3))} ${esc(s.start_time)}–${esc(s.end_time||'')}</b> <span>${esc(s.venue||'Room to be confirmed')}${s.lecturer ? ` · ${esc(s.lecturer)}` : ''}</span></div>`).join('')}</div>`;
+}
+/** One module to tick, in the course list and in the search results. */
+function moduleRow(student, code, sessions, note){
+  const ids = sessions.map(s=>s.id); // every stored row, so ticking selects the whole module
+  const checked = ids.some(id=>(student.module_ids||[]).includes(id));
+  return `<label class="modrow"><input type="checkbox" data-ids="${ids.join(',')}" ${checked?'checked':''}>
+    <div class="modbody"><div class="code">${esc(code)} <span class="muted">${esc(note)}</span></div>
+    ${courseTitle(code) ? `<div class="modtitle">${esc(courseTitle(code))}</div>` : ''}
+    ${sessionLines(mergeSessions(sessions))}</div><span class="modadded" aria-hidden="true">Added</span></label>`;
 }
 
 /** The faculty <option>s: faculties with a course at the chosen level, plus groups and staff timetables. */
@@ -388,8 +397,8 @@ function homePage(student){
 
 /* Modules: pick the course and tick the modules; see what is registered. */
 function modulesPage(student){
-  const page = document.createElement('div');
-  const grid2 = document.createElement('div'); grid2.className = 'grid2';
+  const page = document.createElement('div'); page.className = 'modpage';
+  const grid2 = document.createElement('div'); grid2.className = 'grid2 even';
   const left = document.createElement('div');
   let step = 1; // the picker's numbered steps; Level only exists once migration 005 is run
   left.innerHTML = `
@@ -410,9 +419,9 @@ function modulesPage(student){
       <div class="row coursedl" id="courseDownloads" hidden><span class="muted">Official timetable for this course:</span>
         <button class="btn small secondary" id="coursePdfBtn">PDF</button><button class="btn small secondary" id="courseCsvBtn">CSV</button></div>
       <div class="divider"></div>
-      <div class="field"><label>Search by module code</label><input id="modSearch" value="${esc(state.searchQuery)}" placeholder="e.g. CSC211"></div>
+      <div class="field"><label for="modSearch">Or search by module code or name</label><input id="modSearch" type="search" value="${esc(state.searchQuery)}" placeholder="e.g. CSC211 or accounting"></div>
       <label class="row searchscope"><input type="checkbox" id="searchAll" ${state.searchAllCourses?'checked':''}> Include other courses (electives)</label>
-      <div class="modlist" id="searchList" style="max-height:200px;"></div>
+      <div class="modlist" id="searchList"></div>
     </div>`;
   grid2.appendChild(left);
   const right = document.createElement('div');
@@ -582,12 +591,8 @@ export function renderProgModList(student){
   const groups = groupModulesByCode(mods);
   const codes = Object.keys(groups).sort();
   el.innerHTML = codes.map(code=>{
-    const ids = groups[code].map(s=>s.id); // every stored row, so ticking selects the whole module
-    const blocks = mergeSessions(groups[code]); // what the student attends
-    const checked = ids.some(id=>(student.module_ids||[]).includes(id));
-    return `<label class="modrow"><input type="checkbox" data-ids="${ids.join(',')}" ${checked?'checked':''}>
-      <div><div class="code">${esc(code)} ${courseTitle(code) ? `<span class="modtitle">${esc(courseTitle(code))}</span> ` : ''}<span class="muted">(${blocks.length} session${blocks.length>1?'s':''}/wk)</span></div>
-      <div class="meta">${esc(sessionSummary(blocks))}</div></div></label>`;
+    const n = mergeSessions(groups[code]).length; // what the student attends
+    return moduleRow(student, code, groups[code], `${n} class${n>1?'es':''} a week`);
   }).join('');
   el.querySelectorAll('input[type=checkbox]').forEach(cb=>{
     cb.onchange = e=>toggleModuleGroup(student, e.target.getAttribute('data-ids').split(','), e.target.checked);
@@ -602,13 +607,7 @@ export function renderSearchList(student, q){
   const scopeNote = state.pickProgramme && !state.searchAllCourses
     ? `No match in ${esc(progName(state.pickProgramme))}. Tick “Include other courses” to search electives.`
     : 'No matches.';
-  el.innerHTML = results.map(g=>{
-    const ids = g.sessions.map(s=>s.id);
-    const checked = ids.some(id=>(student.module_ids||[]).includes(id));
-    return `<label class="modrow"><input type="checkbox" data-ids="${ids.join(',')}" ${checked?'checked':''}>
-      <div><div class="code">${esc(g.code)} ${courseTitle(g.code) ? `<span class="modtitle">${esc(courseTitle(g.code))}</span> ` : ''}<span class="muted">· ${esc(progName(g.programme_id))}</span></div>
-      <div class="meta">${esc(sessionSummary(mergeSessions(g.sessions)))}</div></div></label>`;
-  }).join('') || `<div class="empty-state">${scopeNote}</div>`;
+  el.innerHTML = results.map(g=>moduleRow(student, g.code, g.sessions, progName(g.programme_id))).join('') || `<div class="empty-state">${scopeNote}</div>`;
   el.querySelectorAll('input[type=checkbox]').forEach(cb=>{
     cb.onchange = e=>toggleModuleGroup(student, e.target.getAttribute('data-ids').split(','), e.target.checked);
   });
@@ -628,7 +627,9 @@ export function renderMyCourses(student){
     const groups = groupModulesByCode(byProg[pid]);
     const chips = Object.keys(groups).sort().map(code=>{
       const n = groups[code].length;
-      return `<span class="modchip">${esc(code)}${n>1?` ×${n}`:''}</span>`;
+      return `<div class="mymod"><div class="modbody"><span class="modchip">${esc(code)}${n>1?` ×${n}`:''}</span>
+        ${courseTitle(code) ? `<div class="modtitle">${esc(courseTitle(code))}</div>` : ''}${sessionLines(groups[code])}</div>
+        <button class="btn small secondary" type="button" data-unregister="${esc(code)}" data-prog="${esc(pid)}" aria-label="Remove ${esc(code)}">Remove</button></div>`;
     }).join('');
     g.innerHTML = `<div class="cgtitle">${esc(progName(pid))}</div>
       <div class="cgfac">${esc(isGroup(state.programmes.find(p=>p.id===pid)) ? KIND_LABEL[kindOf(state.programmes.find(p=>p.id===pid))] : facName(state.programmes.find(p=>p.id===pid)?.faculty_id))}</div>
@@ -640,6 +641,11 @@ export function renderMyCourses(student){
         <select data-pattern="${esc(s.id)}" aria-label="Weeks for ${esc(s.code)} ${esc(s.day)}"><option value="">Every week</option><option value="A" ${rot.pattern[s.id] === 'A' ? 'selected' : ''}>Week A only</option><option value="B" ${rot.pattern[s.id] === 'B' ? 'selected' : ''}>Week B only</option></select></label>`).join('')}</div>`);
       g.querySelectorAll('[data-pattern]').forEach(sel=>{ sel.onchange = ()=>saveExtras(student, { rotation:setPattern(rotOf(), sel.dataset.pattern, sel.value) }, { redraw:false }); });
     }
+    g.querySelectorAll('[data-unregister]').forEach(b=>{ b.onclick = ()=>{
+      const { unregister:code, prog } = b.dataset;
+      const ids = state.modules.filter(m=>m.code === code && String(m.programme_id) === prog).map(m=>m.id); // the stored rows, not the merged classes
+      if(confirm(`Remove ${code} from your timetable?`)) toggleModuleGroup(student, ids, false);
+    }; });
     card.appendChild(g);
   });
   card.insertAdjacentHTML('beforeend', courseOutlineHtml([...uniqueCodes].sort()));

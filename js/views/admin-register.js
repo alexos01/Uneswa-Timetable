@@ -39,7 +39,8 @@ export async function renderAdminRegister(){
     <div class="divider"></div>
     <h3 style="margin:0 0 8px;">Who can use the app</h3>
     <div class="field"><label for="regLabel">What students are asked for</label><input id="regLabel" maxlength="60" value="${esc(s.proof_label)}"></div>
-    <button class="btn ${s.enforced ? 'danger' : 'terracotta'}" id="regSwitch" type="button" ${!s.enforced && !s.active ? 'disabled' : ''}>${s.enforced ? 'Turn off: let anyone sign up' : 'Turn on: registered students only'}</button>` : ''}
+    <button class="btn ${s.enforced ? 'danger' : 'terracotta'}" id="regSwitch" type="button" ${!s.enforced && !s.active ? 'disabled' : ''}>${s.enforced ? 'Turn off: let anyone sign up' : 'Turn on: registered students only'}</button>
+    ${!s.enforced && !s.active ? '<div class="infobox" id="regWhy" style="margin-top:8px;">You can turn this on after you upload the university\'s student list above. Without a list, every student would be locked out.</div>' : ''}` : ''}
     ${s.active || s.inactive ? `<div class="divider"></div>
     <h3 style="margin:0 0 8px;">Help a student sign up</h3>
     <form class="row" id="regFind"><input id="regNumber" aria-label="Student number" placeholder="Student number" style="flex:1;min-width:160px;padding:9px;border:1px solid var(--line);border-radius:9px;"><button class="btn secondary">Look up</button></form>
