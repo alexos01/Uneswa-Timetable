@@ -84,6 +84,7 @@ const HEADERS = {
   venue:   ['venue', 'room', 'location'],
   course:  ['course', 'programme', 'program', 'course name', 'programme name'],
   faculty: ['faculty'],
+  lecturer: ['lecturer', 'teacher'],
 };
 
 function headerMap(row){
@@ -119,7 +120,7 @@ export function timetableRows(table, kind){
       : !prog ? 'no course name'
       : null;
     if(problem){ errors.push({ line, message: problem }); return; }
-    rows.push({ code, a, start, end, venue: get('venue') || null, prog, faculty: get('faculty') || null });
+    rows.push({ code, a, start, end, venue: get('venue') || null, prog, faculty: get('faculty') || null, ...(get('lecturer') ? { lecturer: get('lecturer').slice(0, 140) } : {}) });
   });
   return { rows, errors, header: !!header };
 }

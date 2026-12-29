@@ -135,6 +135,15 @@ export function v9Seed(){
   return s;
 }
 
+/** After migration 011: making a timetable. */
+export function v11Seed(){
+  const s = v10Seed();
+  s.schemaVersion = 11;
+  s.tables.timetable_plans = []; s.tables.teaching_staff = [];
+  s.defaults = { ...s.defaults, timetable_plans:{ rev:1, published_at:null } };
+  return s;
+}
+
 /** After migration 010: the school register, switched off. */
 export function v10Seed(){
   const s = v9Seed();

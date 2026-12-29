@@ -136,6 +136,8 @@ A class rep can set a scheme first, but can't change or remove one a lecturer or
 
 **School register (migration 010, switched off).** Run `010_school_register.sql` after 009. It adds a place for the university's student list and a switch, off by default, that limits student accounts to people on it who prove the number is theirs. Nothing changes until a super admin turns it on under **Admin → Students → School register**. See [`docs/school-register.md`](docs/school-register.md).
 
+**Making a timetable (migration 011).** Run `011_make_timetable.sql` after 010. Admins get **Make timetable**: start from an earlier timetable, record who teaches what and when they are away, let the app fix clashes, and publish in one step. See [`docs/make-timetable.md`](docs/make-timetable.md).
+
 **PDF designs.** **Export PDF** (and Settings → Download PDF, and a course's download under Modules) asks which design to use, and remembers the choice:
 
 | Design | For |

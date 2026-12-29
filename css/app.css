@@ -602,3 +602,9 @@ dialog.sheet.pdfpicker{width:min(620px,calc(100vw - 24px));}
 .schemerow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);}
 .tag.locked{white-space:normal;text-align:right;}
 .scaletbl input{width:100%;min-width:60px;}
+
+/* Admin → Make timetable: a lecturer's week, one button an hour */
+.freegrid{border-collapse:collapse;width:100%;font-size:12px;} .freegrid th{padding:4px 6px;color:var(--ink-soft);font-weight:600;} .freegrid td{padding:2px;}
+.freegrid button{width:100%;min-width:58px;min-height:34px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink-soft);font-size:12px;}
+.freegrid button.busy{background:var(--tint);color:var(--ink);font-weight:700;} .freegrid button.away{background:var(--terracotta-soft);color:var(--terracotta);font-weight:700;}
+#makeTimetable .kv > .btn,#makeTimetable .kv > .row{align-self:center;flex-shrink:0;} @media (max-width:640px){#makeTimetable .kv > .row{flex-shrink:1;justify-content:flex-end;}}
