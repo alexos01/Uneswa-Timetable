@@ -69,6 +69,22 @@
       sessions().push({ token, student_id:id });
       return { data:{ token, student: clone(row) }, error:null };
     },
+    change_student_password(args){ // migration 012
+      if(!v12()) return notFound('change_student_password');
+      const sess = sessions().find(x=>x.token===args.p_token); if(!sess) return { data:{ error:'signed_out' }, error:null };
+      const cred = creds().find(c=>c.student_id===sess.student_id);
+      if(cred.password !== args.p_old){ cred.failed_attempts++; return { data:{ error:'wrong_password', attempts_left:5 - cred.failed_attempts }, error:null }; }
+      if(args.p_new.length < 8) return { data:{ error:'short_password' }, error:null };
+      cred.password = args.p_new; cred.failed_attempts = 0;
+      tables.student_sessions = sessions().filter(x=>x.student_id!==sess.student_id || x===sess);
+      return { data:{}, error:null };
+    },
+    student_sign_out_all(args){
+      if(!v12()) return notFound('student_sign_out_all');
+      const sess = sessions().find(x=>x.token===args.p_token);
+      if(sess) tables.student_sessions = sessions().filter(x=>x.student_id!==sess.student_id);
+      return { data:null, error:null };
+    },
     student_get(args, ctx){
       if(!v4()) return notFound('student_get');
       const sess = sessions().find(x=>x.token===args.p_token && (!v10() || !access().enforced || (onList(x.student_id) && creds().some(c=>c.student_id===x.student_id && c.verified_at))));
@@ -108,6 +124,7 @@
     },
     student_gate(args, ctx){
       if(!v10()) return notFound('student_gate');
+      if(tables.too_many_lookups) return { data:null, error:{ code:'PT429', message:'Too many tries from this internet connection. Wait 15 minutes, or use another connection.' } };
       const status = rpcs.student_account_status(args, ctx).data, on = access().enforced;
       return { data:{ status: on && !onList(args.p_id) ? 'not_registered' : status, proof: on && status==='new' ? access().proof_label : null }, error:null };
     },
@@ -182,6 +199,7 @@
   };
   // School register (migration 010). Rows: { student_number, full_name, status, proof, tries }.
   function v10(){ return (seed.schemaVersion||0) >= 10; }
+  function v12(){ return (seed.schemaVersion||0) >= 12; }
   function reg(){ return tables.school_register = tables.school_register || []; }
   function access(){ return tables.school_access = tables.school_access || { enforced:false, proof_label:'National ID number' }; }
   function onList(id){ return reg().find(r=>r.student_number===String(id).trim().toUpperCase() && r.status==='active'); }

@@ -45,7 +45,7 @@ export const FAQ = [
   ['Is this the university\'s official timetable?', 'No. It is a student-built tool. Always check official notices from your department for changes.'],
   ['Does it cost anything?', 'No. It is free to use.'],
   ['Do I need data to use it?', 'You need a connection to sign in and to get updates. After that your timetable is saved on your phone and opens offline.'],
-  ['I forgot my password', 'Ask your campus admin to reset it, then choose a new one the next time you sign in.'],
+  ['I forgot my password', 'Ask your campus admin for a one-time code. Enter your student number, then the code, and choose a new password.'],
   ['Who can see my timetable?', 'Only you, using your student number and password. Campus admins can see the student list for their campus so they can help with problems. Read the Privacy Policy for the details.'],
 ];
 
@@ -57,12 +57,13 @@ export function renderLanding(gate){
   const page = document.createElement('div'); page.className = 'landing';
   const campuses = state.campuses?.length ? state.campuses.map(c=>c.name).join(', ') : 'Kwaluseni, Luyengo and Mbabane';
   page.innerHTML = `<section class="hero">${photo(PHOTOS.hero, 'herobg')}<div class="heroshade"></div>
-      <div class="herogrid"><div class="herotext">
-        <span class="eyebrow">For University of Eswatini students</span>
-        <div class="herotitle" role="heading" aria-level="2">Your classes, exams and study time in one place</div>
-        <p>Pick your course, tick your modules and your week builds itself. Add your tasks, plan your revision and get reminded before class. It works on every campus: ${esc(campuses)}.</p>
+      <div class="herogrid"><div class="herohead">
+        <span class="eyebrow">For University of Eswatini students and staff</span>
+        <div class="herotitle" role="heading" aria-level="2">Your classes, exams and study time in one place</div></div>
+      <div class="herogate" id="herogate"></div>
+      <div class="herotext"><p>Pick your course, tick your modules and your week builds itself. Add your tasks, plan your revision and get reminded before class. It works on every campus: ${esc(campuses)}.</p>
         <p><a class="btn small secondary heroalt" href="#how">See how it works</a> <a class="btn small secondary heroalt" href="#findplace">Find a building</a></p>
-      </div><div class="herogate" id="herogate"></div></div></section>
+      </div></div></section>
     <section class="lsection lfind" id="findplace"><div><h2>Lost on campus?</h2>
         <p>Photos and step-by-step directions from the main gate to ${PLACES.length} places on the Kwaluseni campus, from the MPH and SLT to the Library and Commerce. No sign-in needed.</p>
         <div class="row"><button type="button" class="btn" data-campusguide>Find a building</button>
@@ -75,7 +76,7 @@ export function renderLanding(gate){
       <div class="audgrid">${AUDIENCE.map(([k, t, d])=>`<figure class="aud">${photo(PHOTOS[k], 'audimg')}<figcaption><b>${esc(t)}</b><span>${esc(d)}</span></figcaption></figure>`).join('')}</div>
       <p class="muted photocredit">Photos: <a href="https://www.uneswa.ac.sz" target="_blank" rel="noopener">uneswa.ac.sz</a></p></section>
     <section class="lsection" id="how"><h2>How it works</h2>
-      <ol class="steps"><li><b>Sign in with your student number.</b><span>Choose a password the first time. It keeps your timetable yours.</span></li>
+      <ol class="steps"><li><b>Create an account with your student number.</b><span>Choose a password only you know. It keeps your timetable yours.</span></li>
         <li><b>Pick your level, faculty and course.</b><span>Tick the modules you take. Subjects and years are filtered for you.</span></li>
         <li><b>Use it every day.</b><span>Check Today, tick off tasks, drag study blocks and turn on reminders.</span></li></ol></section>
     <section class="lsection" id="faq"><h2>Questions</h2>

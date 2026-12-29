@@ -21,12 +21,12 @@ test('a new student chooses a password, stays signed in on this device, and need
   await page.fill('#gateName', 'New Student');
   await page.fill('#gatePass', 'abc');
   await page.click('#gateGo');
-  assert.match(await gateError(page), /at least 6 characters/);
-  await page.fill('#gatePass', 'secret1');
-  await page.fill('#gatePass2', 'secret2');
+  assert.match(await gateError(page), /at least 8 characters/);
+  await page.fill('#gatePass', 'maizeriver1');
+  await page.fill('#gatePass2', 'maizeriver2');
   await page.click('#gateGo');
   assert.match(await gateError(page), /don't match/);
-  await page.fill('#gatePass2', 'secret1');
+  await page.fill('#gatePass2', 'maizeriver1');
   await page.check('#gateTerms');
   await page.click('#gateGo');
   await page.waitForSelector('#facSel');
@@ -35,7 +35,7 @@ test('a new student chooses a password, stays signed in on this device, and need
   const db = await tables(page);
   assert.equal(db.students.find(s=>s.id==='202100700').campus_id, 'kwaluseni');
   const stored = await page.evaluate(()=>JSON.stringify({ ...localStorage }));
-  assert.doesNotMatch(stored, /secret1/, 'the password is not kept on the device');
+  assert.doesNotMatch(stored, /maizeriver1/, 'the password is not kept on the device');
   assert.match(stored, /uneswa_student_token/);
 
   await page.click('[data-page=modules]');
@@ -57,7 +57,7 @@ test('a new student chooses a password, stays signed in on this device, and need
   await page.fill('#gatePass', 'wrong12');
   await page.click('#gateGo');
   assert.match(await gateError(page), /Wrong password\. 4 more tries/);
-  await page.fill('#gatePass', 'secret1');
+  await page.fill('#gatePass', 'maizeriver1');
   await page.click('#gateGo');
   await page.click('[data-page=home]');
   await page.waitForSelector('table.grid .cell-mod');
@@ -74,8 +74,8 @@ test('a student from before passwords is asked to choose one and keeps their mod
   await enterNumber(page, '202100701');
   assert.match(await page.textContent('#main'), /has no password yet/);
   assert.equal(await page.locator('#gateName').count(), 0);
-  await page.fill('#gatePass', 'mine123');
-  await page.fill('#gatePass2', 'mine123');
+  await page.fill('#gatePass', 'mineonly77');
+  await page.fill('#gatePass2', 'mineonly77');
   await page.check('#gateTerms');
   await page.click('#gateGo');
   await page.click('[data-page=home]');

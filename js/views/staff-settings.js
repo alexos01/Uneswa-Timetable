@@ -6,6 +6,7 @@ import { ROLE_LABEL } from './admin-staff.js';
 import { showConsent } from './consent.js';
 import { setPref } from './prefs.js';
 import { render } from '../render.js';
+import { passwordProblem } from '../lib/password.js';
 
 /* Settings for lecturers, class reps and admins: the same appearance choices students have, plus the account. */
 const get = (k, clean)=>{ try{ return clean(localStorage.getItem(k)); }catch{ return 'auto'; } };
@@ -50,7 +51,7 @@ export function bindStaffSettings(root, close = ()=>{}){
   };
   q('#ssSetPass').onclick = async e=>{
     const pw = q('#ssPass').value;
-    if(pw.length < 8){ toast('Choose a password of at least 8 characters'); return; }
+    if(passwordProblem(pw)){ toast(passwordProblem(pw)); return; }
     e.target.disabled = true;
     const { error } = await sb.auth.updateUser({ password:pw });
     e.target.disabled = false;

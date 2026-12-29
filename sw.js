@@ -8,7 +8,7 @@
    Add any new file under js/, css/, vendor/, icons/ or img/ to APP_FILES:
    tests/unit/sw.test.mjs fails until you do. Campus photos (campus/) are not in the
    list: each is kept the first time a student opens directions to that place. */
-const CACHE = 'uneswa-app-v18';
+const CACHE = 'uneswa-app-v19';
 const FONT_CACHE = 'uneswa-fonts-v1';
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -36,6 +36,7 @@ const APP_FILES = [
   'js/lib/groups.js',
   'js/lib/launch.js',
   'js/lib/legal.js',
+  'js/lib/password.js',
   'js/lib/workspaces.js',
   'js/lib/consent.js',
   'js/lib/feed.js',

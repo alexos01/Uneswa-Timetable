@@ -8,12 +8,13 @@ before(async ()=>{ server = await startServer(); browser = await launch(); });
 after(async ()=>{ await browser?.close(); await server?.close(); });
 
 async function studentSignIn(page, ready = '#facSel'){
+  if(await page.locator('[data-gmode=signup]').count()) await page.click('[data-gmode=signup]'); // a new number needs this side
   await page.fill('#gateId', '202100123');
   if(await page.locator('#gateName').isVisible()) await page.fill('#gateName', 'Test Student');
   await page.click('#gateGo');
   await page.waitForSelector('#gatePass, #facSel');
   if(await page.locator('#gatePass').count()){ // after migration 004 a new student chooses a password
-    await page.fill('#gateName', 'Test Student'); await page.fill('#gatePass', 'secret1'); await page.fill('#gatePass2', 'secret1');
+    await page.fill('#gateName', 'Test Student'); await page.fill('#gatePass', 'maizeriver1'); await page.fill('#gatePass2', 'maizeriver1');
     await page.check('#gateTerms');
     await page.click('#gateGo');
   }
@@ -321,7 +322,7 @@ test('welcome page: photos (saved in the app, so they always show), sections and
 test('creating a student account needs the terms to be accepted; show password works', async ()=>{
   const { page, errors } = await openApp(browser, server.url, v5Seed());
   await page.fill('#gateId', '202100555'); await page.click('#gateGo'); await page.waitForSelector('#gatePass');
-  await page.fill('#gateName', 'New One'); await page.fill('#gatePass', 'secret1'); await page.fill('#gatePass2', 'secret1');
+  await page.fill('#gateName', 'New One'); await page.fill('#gatePass', 'maizeriver1'); await page.fill('#gatePass2', 'maizeriver1');
   await page.check('#gateShow');
   assert.equal(await page.getAttribute('#gatePass', 'type'), 'text');
   await page.click('#gateGo');

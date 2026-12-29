@@ -1,5 +1,8 @@
 import { CONTACT } from '../config.js';
-import { checkSemesterReset, ensureCampus, saveStudent } from '../db.js';
+import { changeStudentPassword, checkSemesterReset, ensureCampus, saveStudent, studentSignOutAll, studentSignedOut } from '../db.js';
+import { isNetworkError } from '../sync.js';
+import { passwordProblem } from '../lib/password.js';
+import { signInError } from './student.js';
 import { signOutStudent } from './student-session.js';
 import { signOut } from './staff.js';
 import { showConsent } from './consent.js';
@@ -55,7 +58,17 @@ export function renderSettings(student, { exportPdf, exportCalendar } = {}){
           <div class="kv"><span>Role</span><b>${esc(state.staff ? roleLabel(state.staff.role) : state.myRequest?.status === 'pending' ? 'Waiting for approval' : 'Student')}</b></div>` : ''}
         <div class="row" style="margin-top:12px;"><button class="btn secondary" id="switchStudentBtn">${state.caps.v4 ? 'Sign out' : 'Switch student'}</button>
           ${state.caps.v6 && !state.session ? '<button class="btn secondary" id="addRoleBtn">Add a role</button>' : ''}</div>
-        ${state.caps.v6 && !state.session ? '<div class="muted" style="margin-top:6px;">Class rep, lecturer or admin? Add a role with your email. An admin approves it, and you switch between roles from the top of the page.</div>' : ''}`)}
+        ${state.caps.v6 && !state.session ? '<div class="muted" style="margin-top:6px;">Class rep, lecturer or admin? Add a role with your email. An admin approves it, and you switch between roles from the top of the page.</div>' : ''}
+        ${state.caps.v12 ? `<details class="forgot" id="passBox"><summary>Password and devices</summary>
+          <form id="passForm" novalidate><input type="hidden" autocomplete="username" value="${esc(student.id)}">
+            <div class="field"><label for="passOld">Current password</label><input id="passOld" type="password" autocomplete="current-password"></div>
+            <div class="field"><label for="passNew">New password</label><input id="passNew" type="password" autocomplete="new-password"></div>
+            <div class="field"><label for="passNew2">Type it again</label><input id="passNew2" type="password" autocomplete="new-password"></div>
+            <div id="passError" class="warnbox" role="alert" hidden></div>
+            <button class="btn" id="passGo" type="submit">Change password</button>
+            <div class="muted" style="margin-top:6px;">This signs out your other devices.</div></form>
+          <div class="row" style="margin-top:12px;"><button class="btn secondary danger" id="outAllBtn" type="button">Sign out on all devices</button></div>
+          <div class="muted" style="margin-top:6px;">Use this if your phone is lost, or you signed in on someone else's.</div></details>` : ''}`)}
       ${section('reminders', 'Reminders', `
         <label class="row" style="font-size:14px;"><input type="checkbox" id="notifToggle" ${state.notif.enabled ? 'checked' : ''}> Notify me before class starts</label>
         <div class="field" style="margin-top:10px;"><label for="notifMins">Minutes before</label>
@@ -131,6 +144,28 @@ export function renderSettings(student, { exportPdf, exportCalendar } = {}){
     if(state.session) await signOut(); // the email account too: signing out signs out of everything
     else{ await signOutStudent(); state.tab = 'student'; render(); }
   };
+  q('#passForm')?.addEventListener('submit', async e=>{
+    e.preventDefault();
+    const btn = q('#passGo'), box = q('#passError'), next = q('#passNew').value;
+    const fail = msg=>{ box.textContent = msg; box.hidden = false; btn.disabled = false; };
+    if(!q('#passOld').value) return fail('Enter your current password.');
+    if(passwordProblem(next, student.id)) return fail(passwordProblem(next, student.id));
+    if(next !== q('#passNew2').value) return fail("The two new passwords don't match.");
+    btn.disabled = true;
+    try{
+      const r = await changeStudentPassword(student.id, q('#passOld').value, next);
+      if(r.error === 'signed_out') return studentSignedOut();
+      if(r.error) return fail(signInError(r));
+      box.hidden = true; e.target.reset(); btn.disabled = false;
+      toast('Password changed. Your other devices are signed out.');
+    }catch(err){ fail(isNetworkError(err) ? "You're offline. Connect to the internet to change your password." : 'Could not change your password: '+err.message); }
+  });
+  q('#outAllBtn')?.addEventListener('click', async ()=>{
+    if(!confirm('Sign out everywhere, including this device?')) return;
+    try{ await studentSignOutAll(student.id); }
+    catch(err){ toast(isNetworkError(err) ? "You're offline. Connect to the internet to sign out your other devices." : 'Could not sign out: '+err.message); return; }
+    q('#switchStudentBtn').click();
+  });
   q('#addRoleBtn')?.addEventListener('click', ()=>{ state.addingRole = true; render(); window.scrollTo(0, 0); });
   q('#setCookies').onclick = ()=>showConsent({ force:true });
   q('#setSyncNow')?.addEventListener('click', ()=>{ document.dispatchEvent(new CustomEvent('app:sync-now')); toast('Syncing…'); });

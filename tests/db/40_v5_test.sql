@@ -113,7 +113,7 @@ end $$;
 
 -- 3. Study plan
 -- Since 004 a student saves through student_save() with a token. 30 ends signed out, so sign in again (60 uses this token too).
-update public.t_tokens set token = public.student_sign_in('202300001', 'secret1') ->> 'token' where who = 'new';
+update public.t_tokens set token = public.student_sign_in('202300001', 'maizeriver1') ->> 'token' where who = 'new';
 select public.t_expect('a student saves a study plan', null,
   $q$select 1 where jsonb_array_length(public.student_save((select token from public.t_tokens where who='new'), '{"id":"202300001","study_plan":[{"id":"a","title":"Revise CSC111","day":"Monday","start":"18:00","end":"19:30"}]}') #> '{student,study_plan}') = 1$q$, 'rows:1');
 select public.t_expect('a study plan that is not a list is ignored', null,
